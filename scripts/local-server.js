@@ -1,6 +1,5 @@
 /**
- * server.js - Server Lokal Ringan untuk Membuka Aplikasi Jadwal di HP Joan
- * Berjalan langsung dengan Node.js bawaan tanpa perlu install package tambahan.
+ * scripts/local-server.js - Server Lokal untuk Akses HP via WiFi
  */
 
 const http = require('http');
@@ -9,19 +8,7 @@ const path = require('path');
 const os = require('os');
 
 const PORT = 8080;
-
-// Cari alamat IP lokal laptop (WiFi)
-function getLocalIP() {
-  const interfaces = os.networkInterfaces();
-  for (const name of Object.keys(interfaces)) {
-    for (const iface of interfaces[name]) {
-      if (iface.family === 'IPv4' && !iface.internal) {
-        return iface.address;
-      }
-    }
-  }
-  return 'localhost';
-}
+const ROOT_DIR = path.join(__dirname, '..');
 
 const MIME_TYPES = {
   '.html': 'text/html',
@@ -33,7 +20,8 @@ const MIME_TYPES = {
 };
 
 const server = http.createServer((req, res) => {
-  let filePath = path.join(__dirname, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
+  let reqPath = req.url.split('?')[0];
+  let filePath = path.join(ROOT_DIR, reqPath === '/' ? 'index.html' : reqPath);
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
@@ -73,20 +61,14 @@ const allIPs = getAllLocalIPs();
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('====================================================');
-  console.log('📱 APLIKASI JADWAL PRIBADI JOAN BERJALAN!');
+  console.log('📱 APLIKASI JADWAL PRIBADI JOAN (SERVER LOKAL)');
   console.log('====================================================');
   console.log(`\n💻 Akses di Laptop: http://localhost:${PORT}`);
-  console.log(`\n📱 Akses di HP Kamu (Pastikan terhubung ke WiFi kos):`);
+  console.log(`\n📱 Akses di HP Kamu (Pastikan di WiFi yang sama):`);
   if (allIPs.length > 0) {
     allIPs.forEach(item => {
       console.log(`👉 http://${item.ip}:${PORT}  (${item.name})`);
     });
-  } else {
-    console.log(`👉 http://localhost:${PORT}`);
   }
-  console.log('\n💡 TIPS: Buka salah satu link di atas di Chrome/Safari HP,');
-  console.log('lalu klik "Tambahkan ke Layar Utama" (Add to Home Screen)');
-  console.log('agar aplikasi tampil mandiri seperti aplikasi asli!');
-  console.log('====================================================');
-  console.log('Tekan Ctrl + C untuk menghentikan server.\n');
+  console.log('====================================================\n');
 });
