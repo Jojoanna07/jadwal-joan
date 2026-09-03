@@ -4,7 +4,7 @@ const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './style.css',
-  './app.js',
+  './js/app.js',
   './manifest.json',
   'https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js'
 ];
