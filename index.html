@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Aplikasi Jadwal Pribadi Joan</title>
+  <link rel="manifest" href="manifest.json">
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen antialiased p-3 md:p-8 font-sans">
+  
+  <div class="max-w-6xl mx-auto space-y-5">
+
+    <!-- Top Header Bar -->
+    <header class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 md:p-6 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+            Sabat & College Routine • GMAHK
+          </span>
+          <span class="text-xs text-slate-400 dark:text-slate-500 font-medium">Aplikasi Pribadi Joan v2.0</span>
+        </div>
+        <h1 class="text-xl md:text-2xl font-extrabold tracking-tight mt-1 text-slate-900 dark:text-white">
+          Jadwal Harian & Smart Rescheduler
+        </h1>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          Rutinitas kos tegas, kuliah Telkom University, ibadah Sabat penuh, & reminder DND otomatis.
+        </p>
+      </div>
+
+      <!-- Clock & Quick Action Buttons -->
+      <div class="flex items-center gap-3 self-end md:self-center flex-wrap">
+        <div class="text-right mr-1">
+          <div id="live-clock" class="text-xl md:text-2xl font-mono font-black text-blue-600 dark:text-blue-400 tracking-wider">00:00:00</div>
+          <div id="live-date" class="text-[10px] md:text-[11px] font-medium text-slate-400 dark:text-slate-500">Memuat tanggal...</div>
+        </div>
+        <button onclick="openHPGuide()" title="Panduan Buka di HP" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition border border-emerald-500/20 flex items-center gap-1.5">
+          <span>📱</span>
+          <span class="hidden sm:inline">Buka di HP</span>
+        </button>
+        <button id="btn-sound-toggle" onclick="toggleAudio()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition border border-slate-200 dark:border-slate-700">
+          🔔 Bunyi Aktif
+        </button>
+      </div>
+    </header>
+
+    <!-- Desktop Navigation Tabs -->
+    <nav class="hidden md:flex items-center gap-2 p-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+      <button onclick="switchView('today')" data-view="today" class="nav-tab-btn nav-tab-active px-4 py-2 rounded-xl text-xs font-bold transition bg-blue-600 text-white flex items-center gap-1.5">
+        <span>🏠</span>
+        <span>Hari Ini</span>
+      </button>
+      <button onclick="switchView('weekly')" data-view="weekly" class="nav-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
+        <span>📅</span>
+        <span>Jadwal Mingguan</span>
+      </button>
+      <button onclick="switchView('custom')" data-view="custom" class="nav-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
+        <span>⚡</span>
+        <span>Agenda Tambahan & Rapat</span>
+      </button>
+      <button onclick="switchView('settings')" data-view="settings" class="nav-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
+        <span>⚙️</span>
+        <span>Pengaturan & Master</span>
+      </button>
+    </nav>
+
+    <!-- ==================== VIEW 1: HARI INI (TODAY) ==================== -->
+    <main id="view-today" class="space-y-5">
+      
+      <!-- Hero Active Activity Banner -->
+      <div id="live-activity-card" class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-3xl p-5 md:p-6 shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-blue-100">Sedang Berlangsung Sekarang</span>
+          </div>
+          <h2 id="live-task-title" class="text-lg md:text-xl font-bold tracking-tight">Memuat aktivitas saat ini...</h2>
+          <p id="live-task-countdown" class="text-xs md:text-sm text-blue-100 font-medium">Menghitung durasi tersisa...</p>
+        </div>
+
+        <!-- Live DND Profile Pill & Sudden Meeting Action -->
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <div id="current-dnd-status" class="dnd-normal px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 shadow-sm">
+            <span>Status HP:</span> <strong>🔔 Normal</strong>
+          </div>
+          <button onclick="openRescheduleModal()" class="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold rounded-2xl transition shadow-md flex items-center gap-1.5">
+            <span>⚡</span>
+            <span>Rapat Dadakan?</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Two-Column Layout for Today -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Left: Today's Timeline (2 Cols) -->
+        <div class="lg:col-span-2 space-y-3">
+          <div class="flex items-center justify-between px-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Rangkaian Hari Ini</h3>
+            <span class="text-[11px] text-slate-400">🔒 = Jadwal Pokok Terkunci</span>
+          </div>
+          <div id="today-timeline-list" class="space-y-3">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Right: Habit Tracker & Quick Tips (1 Col) -->
+        <div class="space-y-5">
+          <!-- Daily Kos Habits -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <span>✅</span> Rutinitas Kos Harian
+              </h3>
+              <span id="habit-progress-text" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">0/5 (0%)</span>
+            </div>
+            <!-- Progress Bar -->
+            <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+              <div id="habit-progress-bar" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="habit-list" class="space-y-2">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Notification & DND Card -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm space-y-3">
+            <h3 class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+              <span>🔔</span> Pengingat DND Otomatis
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Aktifkan izin notifikasi browser agar laptop/HP otomatis memunculkan pop-up saat waktunya kamu menyalakan <strong>🔕 Total DND</strong> (kuliah/Sabat) atau <strong>🎯 Focus Mode</strong> (keyboard/Jepang).
+            </p>
+            <button onclick="requestNotificationPermission()" class="w-full py-2.5 px-3 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition shadow-sm flex items-center justify-center gap-2">
+              <span>🔔</span> Aktifkan Notifikasi Browser
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- ==================== VIEW 2: MINGGUAN (WEEKLY) ==================== -->
+    <main id="view-weekly" class="hidden space-y-5">
+      <!-- Day Switcher Pills -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5 shadow-sm overflow-x-auto">
+        <div id="weekly-day-tabs" class="flex gap-1.5 min-w-max">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Weekly Content Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 space-y-3">
+          <div class="flex items-center justify-between px-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Jadwal Harian Penuh</h3>
+            <span class="text-[11px] text-slate-400">Klik 🔒 untuk info kunci / ✏️ untuk edit</span>
+          </div>
+          <div id="weekly-timeline-list" class="space-y-3">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="space-y-5">
+          <!-- Day Summary Card -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm space-y-4">
+            <div>
+              <h3 id="weekly-day-title" class="font-bold text-base text-slate-900 dark:text-white">Fokus Hari</h3>
+              <p id="weekly-day-desc" class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">Deskripsi...</p>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-center">
+                <span class="text-[10px] uppercase font-semibold text-slate-400 block">Target Tidur</span>
+                <span id="weekly-stat-sleep" class="text-sm font-bold text-indigo-600 dark:text-indigo-400">7.0 Jam</span>
+              </div>
+              <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-center">
+                <span class="text-[10px] uppercase font-semibold text-slate-400 block">Target Hobi</span>
+                <span id="weekly-stat-hobby" class="text-sm font-bold text-amber-600 dark:text-amber-400">60 Menit</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== VIEW 3: AGENDA TAMBAHAN (CUSTOM) ==================== -->
+    <main id="view-custom" class="hidden space-y-5">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Pengelola Agenda Tambahan & Rapat</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Semua rapat dadakan, tugas kelompok, atau janji luar yang kamu tambahkan tersimpan di sini dan bebas diedit/dihapus.
+          </p>
+        </div>
+        <button onclick="openAddCustomModal()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-2xl transition shadow-md flex items-center gap-2">
+          <span>+</span>
+          <span>Tambah Agenda Baru</span>
+        </button>
+      </div>
+
+      <div id="custom-events-list" class="space-y-3">
+        <!-- Populated by JS -->
+      </div>
+    </main>
+
+    <!-- ==================== VIEW 4: PENGATURAN (SETTINGS) ==================== -->
+    <main id="view-settings" class="hidden space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        
+        <!-- Master Schedule Lock Card -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl p-2.5 rounded-2xl bg-amber-500/10 text-amber-500">🔒</span>
+            <div>
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">Proteksi Jadwal Default</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Mencegah jadwal pokok kuliah & Sabat terhapus tidak sengaja.</p>
+            </div>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-700 dark:text-slate-300">Kunci Jadwal Pokok</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="toggle-master-lock" onchange="toggleMasterLock()" checked class="sr-only peer">
+              <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+            </label>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            *Biarkan tombol ini menyala agar jadwal kuliah resmi, tidur malam 22:30, bangun subuh, dan ibadah Sabat tetap terproteksi rapi.
+          </p>
+        </div>
+
+        <!-- Notification & Web Audio Card -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl p-2.5 rounded-2xl bg-blue-500/10 text-blue-500">🔔</span>
+            <div>
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">Notifikasi & Audio</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Pengingat DND popup di browser.</p>
+            </div>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-700 dark:text-slate-300">Izin Notifikasi</span>
+            <button id="btn-notif-status" onclick="requestNotificationPermission()" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1.5 shadow-sm">
+              <span>🔔</span> <span>Aktifkan</span>
+            </button>
+          </div>
+          <button onclick="testNotification()" class="w-full py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            🎯 Uji Coba Kirim Notifikasi DND
+          </button>
+        </div>
+
+        <!-- Mobile & Backup Utilities -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-500">📱</span>
+            <div>
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">Akses HP & Offline</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Buka di browser smartphone Joan.</p>
+            </div>
+          </div>
+          <button onclick="openHPGuide()" class="w-full py-2.5 text-xs font-bold rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white transition flex items-center justify-center gap-2 shadow-sm">
+            <span>📱</span> Lihat Panduan Akses di HP
+          </button>
+        </div>
+
+        <!-- Backup & Reset Card -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl p-2.5 rounded-2xl bg-purple-500/10 text-purple-500">💾</span>
+            <div>
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">Cadangan & Reset</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Simpan atau pulihkan jadwal ke setelan awal.</p>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="exportData()" class="flex-1 py-2 px-3 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center justify-center gap-1.5">
+              <span>💾</span> Unduh JSON
+            </button>
+            <button onclick="resetToDefault()" class="flex-1 py-2 px-3 text-xs font-semibold rounded-xl border border-rose-200 dark:border-rose-900/40 bg-rose-50 dark:bg-rose-950/20 hover:bg-rose-100 text-rose-600 dark:text-rose-400 transition flex items-center justify-center gap-1.5">
+              <span>🔄</span> Reset Default
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+  </div>
+
+  <!-- ==================== MOBILE BOTTOM NAVIGATION (FIXED) ==================== -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center justify-around px-2 py-1 shadow-2xl">
+    <button onclick="switchView('today')" data-view="today" class="mobile-nav-btn flex flex-col items-center justify-center flex-1 py-1.5 text-blue-600 dark:text-blue-400 font-bold">
+      <span class="text-lg">🏠</span>
+      <span class="text-[10px] mt-0.5">Hari Ini</span>
+    </button>
+    <button onclick="switchView('weekly')" data-view="weekly" class="mobile-nav-btn flex flex-col items-center justify-center flex-1 py-1.5 text-slate-400 dark:text-slate-500 font-medium">
+      <span class="text-lg">📅</span>
+      <span class="text-[10px] mt-0.5">Mingguan</span>
+    </button>
+    <button onclick="switchView('custom')" data-view="custom" class="mobile-nav-btn flex flex-col items-center justify-center flex-1 py-1.5 text-slate-400 dark:text-slate-500 font-medium">
+      <span class="text-lg">⚡</span>
+      <span class="text-[10px] mt-0.5">Tambahan</span>
+    </button>
+    <button onclick="switchView('settings')" data-view="settings" class="mobile-nav-btn flex flex-col items-center justify-center flex-1 py-1.5 text-slate-400 dark:text-slate-500 font-medium">
+      <span class="text-lg">⚙️</span>
+      <span class="text-[10px] mt-0.5">Pengaturan</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal 1: Auto-Reschedule Rapat Dadakan -->
+  <div id="modal-reschedule" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop bg-slate-950/60">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="p-2 rounded-xl bg-amber-500/10 text-amber-500 font-bold text-base">⚡</span>
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">Auto-Reschedule Agenda Dadakan</h3>
+        </div>
+        <button onclick="closeRescheduleModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold text-sm">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+        Masukkan jam rapat yang mendadak muncul. Sistem akan otomatis memasukkan rapat ini dan menggeser aktivitas hobi/review ke <strong>Buffer Zone</strong> tanpa merusak jam tidur & alarm 05:00.
+      </p>
+
+      <form onsubmit="executeAutoReschedule(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Hari Kegiatan</label>
+          <select id="reschedule-day" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="senin">Senin</option>
+            <option value="selasa">Selasa</option>
+            <option value="rabu">Rabu</option>
+            <option value="kamis">Kamis</option>
+            <option value="jumat">Jumat</option>
+            <option value="sabtu">Sabtu</option>
+            <option value="minggu">Minggu</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nama Agenda / Rapat</label>
+          <input type="text" id="meeting-title" placeholder="Contoh: Rapat Inti Himpunan / Proyek RPL" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Jam Mulai</label>
+            <input type="time" id="meeting-start" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Jam Selesai</label>
+            <input type="time" id="meeting-end" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+          </div>
+        </div>
+
+        <div class="pt-3 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeRescheduleModal()" class="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
+            Batal
+          </button>
+          <button type="submit" class="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition shadow-md">
+            Sesuaikan Jadwal Sekarang
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Edit Event Modal -->
+  <div id="modal-edit-event" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop bg-slate-950/60">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="p-2 rounded-xl bg-blue-500/10 text-blue-500 font-bold text-base">✏️</span>
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">Edit Agenda</h3>
+        </div>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold text-sm">✕</button>
+      </div>
+
+      <form onsubmit="saveEditedEvent(event)" class="space-y-3">
+        <input type="hidden" id="edit-day">
+        <input type="hidden" id="edit-id">
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nama Agenda</label>
+          <input type="text" id="edit-title" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Jam Mulai</label>
+            <input type="time" id="edit-start" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Jam Selesai</label>
+            <input type="time" id="edit-end" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status Mode DND HP</label>
+          <select id="edit-dnd" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="dnd-total">🔕 Total DND (Silent / Kuliah / Sabat / Tidur)</option>
+            <option value="dnd-focus">🎯 Focus Mode (Belajar / Hobi Keyboard & Jepang)</option>
+            <option value="dnd-normal">🔔 Normal Mode (Makan / Santai / Bebas)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Catatan / Detail Tambahan</label>
+          <input type="text" id="edit-detail" placeholder="Opsional (misal: Ruang Lab / Headphone ON)" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div class="pt-3 flex items-center justify-between gap-2">
+          <button type="button" id="btn-delete-event" onclick="deleteCurrentEditingEvent()" class="px-3 py-2 text-xs font-semibold rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 hover:bg-rose-100 transition">
+            🗑️ Hapus
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeEditModal()" class="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
+              Batal
+            </button>
+            <button type="submit" class="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition shadow-md">
+              Simpan Perubahan
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: Tambah Agenda Tambahan -->
+  <div id="modal-add-custom" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop bg-slate-950/60">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="p-2 rounded-xl bg-blue-500/10 text-blue-500 font-bold text-base">+</span>
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">Tambah Agenda Tambahan</h3>
+        </div>
+        <button onclick="closeAddCustomModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold text-sm">✕</button>
+      </div>
+
+      <form onsubmit="saveNewCustomEvent(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Hari Kegiatan</label>
+          <select id="add-day" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="senin">Senin</option>
+            <option value="selasa">Selasa</option>
+            <option value="rabu">Rabu</option>
+            <option value="kamis">Kamis</option>
+            <option value="jumat">Jumat</option>
+            <option value="sabtu">Sabtu</option>
+            <option value="minggu">Minggu</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nama Agenda</label>
+          <input type="text" id="add-title" placeholder="Contoh: Kerja Kelompok UX / Les Tambahan" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Jam Mulai</label>
+            <input type="time" id="add-start" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Jam Selesai</label>
+            <input type="time" id="add-end" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status Mode DND HP</label>
+          <select id="add-dnd" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="dnd-focus">🎯 Focus Mode (Direkomendasikan)</option>
+            <option value="dnd-total">🔕 Total DND (Silent Penuh)</option>
+            <option value="dnd-normal">🔔 Normal Mode (Santai)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Catatan Tambahan</label>
+          <input type="text" id="add-detail" placeholder="Opsional" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div class="pt-3 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeAddCustomModal()" class="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
+            Batal
+          </button>
+          <button type="submit" class="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition shadow-md">
+            Tambahkan ke Jadwal
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 4: Pemberitahuan Jadwal Pokok Terkunci -->
+  <div id="modal-locked-notice" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop bg-slate-950/60">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
+      <div class="flex items-center gap-3">
+        <span class="text-3xl p-2.5 rounded-2xl bg-amber-500/10 text-amber-500">🔒</span>
+        <div>
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">Jadwal Pokok Terkunci (Mode Default)</h3>
+          <p class="text-xs text-slate-400">Proteksi Kedisiplinan & Kesehatan</p>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
+        <h4 id="locked-event-title" class="text-xs font-bold text-slate-800 dark:text-slate-200">Aktivitas</h4>
+        <span id="locked-event-time" class="text-[11px] font-mono text-blue-600 dark:text-blue-400 block">00:00 - 00:00</span>
+      </div>
+
+      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+        Jadwal pokok (kuliah resmi, jam tidur malam, bangun subuh, dan ibadah Sabat) sengaja dikunci untuk mencegah pergeseran tidak sengaja.
+      </p>
+      <div class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 text-[11px] text-blue-600 dark:text-blue-300">
+        💡 <strong>Ingin menambahkan agenda?</strong> Gunakan menu <em>⚡ Agenda Tambahan</em> atau <em>Rapat Dadakan</em>.<br>
+        🔧 <strong>Tetap ingin mengubah jadwal pokok ini?</strong> Buka sakelar proteksi di menu <strong>⚙️ Pengaturan & Master</strong>.
+      </div>
+
+      <div class="pt-2 flex justify-end">
+        <button onclick="closeLockedNotice()" class="px-5 py-2 text-xs font-bold rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 transition">
+          Mengerti
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: Panduan Buka di HP -->
+  <div id="modal-hp-guide" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop bg-slate-950/60">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">📱</span>
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">Cara Membuka di HP Kamu</h3>
+        </div>
+        <button onclick="closeHPGuide()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold text-sm">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        <div class="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 space-y-1">
+          <h4 class="font-bold text-emerald-700 dark:text-emerald-300">Langkah 1: Hubungkan ke WiFi yang Sama</h4>
+          <p class="text-[11px]">Pastikan laptop dan HP kamu terhubung ke jaringan WiFi kos yang sama.</p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 space-y-1">
+          <h4 class="font-bold text-blue-700 dark:text-blue-300">Langkah 2: Jalankan File Peladen di Laptop</h4>
+          <p class="text-[11px]">Buka File Explorer, masuk ke folder aplikasi, lalu klik ganda berkas:</p>
+          <code class="px-2 py-1 rounded bg-blue-100 dark:bg-blue-900/60 font-mono text-blue-800 dark:text-blue-200 font-bold text-[11px] block mt-1">jalankan_di_hp.bat</code>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/40 space-y-1">
+          <h4 class="font-bold text-purple-700 dark:text-purple-300">Langkah 3: Buka Link & "Install" ke Layar HP</h4>
+          <p class="text-[11px]">Buka link IP yang tertera di layar hitam (misal <code>http://192.168.x.x:8080</code>) lewat Chrome/Safari di HP.</p>
+          <p class="text-[11px] font-semibold mt-1">Di browser HP, klik tombol Titik Tiga / Bagikan ➔ <strong>"Tambahkan ke Layar Utama" (Add to Home Screen)</strong>. Aplikasi akan berubah menjadi aplikasi mandiri dengan ikon sendiri!</p>
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end">
+        <button onclick="closeHPGuide()" class="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition">
+          Siap, Paham!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast Banner for DND Notification -->
+  <div id="toast-dnd-reminder" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] p-4 rounded-2xl bg-slate-900 text-white shadow-2xl border border-blue-500/40 flex items-start gap-3">
+    <span class="text-2xl p-2 rounded-xl bg-blue-500/20 text-blue-400 flex-shrink-0">🔕</span>
+    <div class="space-y-0.5 flex-1">
+      <h4 id="toast-dnd-title" class="text-xs font-bold text-blue-400">Pengingat Aktivitas</h4>
+      <p id="toast-dnd-body" class="text-[11px] text-slate-300 leading-snug">Waktunya menyesuaikan mode HP.</p>
+    </div>
+    <button onclick="document.getElementById('toast-dnd-reminder').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs">✕</button>
+  </div>
+
+  <!-- General Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-16 md:bottom-5 right-5 z-50 px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-medium shadow-2xl border border-slate-700 flex items-center gap-2">
+    <span>✨</span>
+    <span>Pemberitahuan</span>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
