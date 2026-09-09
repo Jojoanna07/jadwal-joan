@@ -33,11 +33,19 @@
       </div>
 
       <!-- Clock & Quick Action Buttons -->
-      <div class="flex items-center gap-3 self-end md:self-center flex-wrap">
+      <div class="flex items-center gap-2.5 self-end md:self-center flex-wrap">
         <div class="text-right mr-1">
           <div id="live-clock" class="text-xl md:text-2xl font-mono font-black text-blue-600 dark:text-blue-400 tracking-wider">00:00:00</div>
           <div id="live-date" class="text-[10px] md:text-[11px] font-medium text-slate-400 dark:text-slate-500">Memuat tanggal...</div>
         </div>
+        <button onclick="openQuizModal()" title="Mode Kuis & Ujian" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition border border-rose-500/20 flex items-center gap-1.5">
+          <span>🎯</span>
+          <span class="hidden sm:inline">Kuis / Ujian</span>
+        </button>
+        <button onclick="exportToICS()" title="Sinkron Kalender HP (.ics)" class="px-3 py-2 rounded-xl text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 transition border border-blue-500/20 flex items-center gap-1.5">
+          <span>📅</span>
+          <span class="hidden sm:inline">Kalender HP</span>
+        </button>
         <button onclick="openHPGuide()" title="Panduan Buka di HP" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition border border-emerald-500/20 flex items-center gap-1.5">
           <span>📱</span>
           <span class="hidden sm:inline">Buka di HP</span>
@@ -82,14 +90,43 @@
           <p id="live-task-countdown" class="text-xs md:text-sm text-blue-100 font-medium">Menghitung durasi tersisa...</p>
         </div>
 
-        <!-- Live DND Profile Pill & Sudden Meeting Action -->
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <div id="current-dnd-status" class="dnd-normal px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 shadow-sm">
+        <!-- Live DND Profile Pill, Quiz Action, & Sudden Meeting Action -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <div id="current-dnd-status" onclick="openDNDGuide()" title="Klik untuk info & cara otomatisasi DND HP" class="dnd-normal px-3.5 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer hover:opacity-90 transition">
             <span>Status HP:</span> <strong>🔔 Normal</strong>
+            <span class="text-[10px] bg-black/20 px-1.5 py-0.5 rounded-full ml-0.5">ℹ️</span>
           </div>
-          <button onclick="openRescheduleModal()" class="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold rounded-2xl transition shadow-md flex items-center gap-1.5">
+          <button onclick="openQuizModal()" class="px-3.5 py-2 bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold rounded-2xl transition shadow-md flex items-center gap-1.5">
+            <span>🎯</span>
+            <span>Ada Kuis/Ujian?</span>
+          </button>
+          <button onclick="openRescheduleModal()" class="px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold rounded-2xl transition shadow-md flex items-center gap-1.5">
             <span>⚡</span>
             <span>Rapat Dadakan?</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Quiz Alert Banner (Dynamic Injection) -->
+      <div id="quiz-active-banner" class="hidden bg-gradient-to-r from-rose-600 to-amber-600 text-white rounded-3xl p-5 shadow-lg flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border border-rose-400/30">
+        <div class="flex items-start gap-3">
+          <span class="text-3xl p-2.5 bg-white/15 rounded-2xl flex-shrink-0">🎯</span>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-rose-700 uppercase tracking-wider">Mode Kuis & Ujian Aktif</span>
+              <span id="quiz-badge-title" class="font-bold text-sm text-white">PBO (Selasa)</span>
+            </div>
+            <p id="quiz-badge-desc" class="text-xs text-rose-100 mt-1 leading-relaxed">
+              Jadwal belajar khusus telah disuntikkan ke hari-hari persiapan tanpa mengurangi jam tidur 22:30.
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap self-end sm:self-center">
+          <button onclick="openQuizModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/20 hover:bg-white/30 text-white transition">
+            ⚙️ Atur Kuis
+          </button>
+          <button onclick="finishAllQuizzes()" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-rose-700 hover:bg-rose-50 transition shadow-md">
+            ✅ Tandai Selesai
           </button>
         </div>
       </div>
@@ -128,14 +165,27 @@
 
           <!-- Notification & DND Card -->
           <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm space-y-3">
-            <h3 class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-              <span>🔔</span> Pengingat DND Otomatis
-            </h3>
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <span>🔔</span> Notifikasi & Mode DND HP
+              </h3>
+              <button onclick="openDNDGuide()" class="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold flex items-center gap-1">
+                <span>💡</span> Info DND
+              </button>
+            </div>
             <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Aktifkan izin notifikasi browser agar laptop/HP otomatis memunculkan pop-up saat waktunya kamu menyalakan <strong>🔕 Total DND</strong> (kuliah/Sabat) atau <strong>🎯 Focus Mode</strong> (keyboard/Jepang).
+              Browser dibatasi oleh Android dan tidak bisa ubah tombol DND fisik HP secara langsung. <strong>Solusi otomatis 100%:</strong> Ekspor ke Kalender HP agar Android otomatis aktifkan DND saat kuliah!
             </p>
-            <button onclick="requestNotificationPermission()" class="w-full py-2.5 px-3 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition shadow-sm flex items-center justify-center gap-2">
-              <span>🔔</span> Aktifkan Notifikasi Browser
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="requestNotificationPermission()" class="py-2.5 px-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition shadow-sm flex items-center justify-center gap-1.5">
+                <span>🔔</span> Notif Web
+              </button>
+              <button onclick="exportToICS()" class="py-2.5 px-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-sm flex items-center justify-center gap-1.5" title="Unduh file .ics untuk Google Calendar & Kalender HP">
+                <span>📅</span> Ke Kalender HP
+              </button>
+            </div>
+            <button onclick="openDNDGuide()" class="w-full py-2 px-3 text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition text-center flex items-center justify-center gap-1.5">
+              <span>📱</span> Cara Setting DND Otomatis di Android
             </button>
           </div>
 
@@ -314,8 +364,8 @@
           <div class="flex items-center gap-3">
             <span class="text-2xl p-2.5 rounded-2xl bg-blue-500/10 text-blue-500">🔔</span>
             <div>
-              <h3 class="font-bold text-base text-slate-900 dark:text-white">Notifikasi & Audio</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Pengingat DND popup di browser.</p>
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">Notifikasi Web & Audio</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Pengingat popup browser & suara alarm.</p>
             </div>
           </div>
           <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -324,9 +374,36 @@
               <span>🔔</span> <span>Aktifkan</span>
             </button>
           </div>
-          <button onclick="testNotification()" class="w-full py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-            🎯 Uji Coba Kirim Notifikasi DND
-          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="testNotification()" class="py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center gap-1">
+              <span>🎯</span> Uji Notif
+            </button>
+            <button onclick="playChime()" class="py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center gap-1">
+              <span>🔊</span> Tes Bunyi
+            </button>
+          </div>
+        </div>
+
+        <!-- Calendar & Native Android DND Card -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl p-2.5 rounded-2xl bg-indigo-500/10 text-indigo-500">📅</span>
+            <div>
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">Kalender HP & DND Otomatis</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Solusi DND otomatis 100% bawaan sistem Android.</p>
+            </div>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            Ekspor jadwal ke format standar <strong>.ics (iCalendar)</strong> agar masuk ke Google Calendar / Kalender HP. Fitur DND Android bisa diatur otomatis hening saat ada acara di kalender!
+          </p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <button onclick="exportToICS()" class="flex-1 py-2.5 px-3 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-sm flex items-center justify-center gap-1.5">
+              <span>📅</span> Unduh Kalender HP (.ics)
+            </button>
+            <button onclick="openDNDGuide()" class="flex-1 py-2.5 px-3 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center justify-center gap-1.5">
+              <span>💡</span> Panduan DND Android
+            </button>
+          </div>
         </div>
 
         <!-- Mobile & Backup Utilities -->
@@ -640,6 +717,169 @@
       <div class="pt-2 flex justify-end">
         <button onclick="closeHPGuide()" class="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition">
           Siap, Paham!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 6: Mode Kuis & Ujian (Exam Prep Auto-Scheduler) -->
+  <div id="modal-quiz" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop bg-slate-950/60 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-4 my-8">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="p-2.5 rounded-2xl bg-rose-500/10 text-rose-500 font-bold text-lg">🎯</span>
+          <div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">Mode Kuis & Ujian Joan</h3>
+            <p class="text-[11px] text-slate-400">Penyesuaian Jadwal Belajar Otomatis</p>
+          </div>
+        </div>
+        <button onclick="closeQuizModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold text-sm">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+        Punya jadwal kuis, ujian, atau tugas besar? Masukkan di sini. Sistem akan otomatis menyisipkan slot belajar intensif ke hari-hari sebelumnya <strong>tanpa mengurangi jam tidur 22:30</strong> dan <strong>tetap menjaga Sabat</strong>!
+      </p>
+
+      <form onsubmit="saveQuiz(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mata Kuliah</label>
+          <select id="quiz-course" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500" required>
+            <option value="Pemrograman Berorientasi Objek (OOP)">Pemrograman Berorientasi Objek (OOP) - Selasa/Rabu</option>
+            <option value="Pemrograman Platform & IoT">Pemrograman Platform & IoT - Selasa</option>
+            <option value="Praktikum Pemrograman Web (Lab)">Praktikum Pemrograman Web (Lab) - Selasa</option>
+            <option value="Pemrograman Web Teori">Pemrograman Web Teori - Kamis</option>
+            <option value="Keamanan Siber">Keamanan Siber - Senin</option>
+            <option value="Simulasi Jaringan">Simulasi Jaringan - Senin</option>
+            <option value="Rekayasa Perangkat Lunak (RPL)">Rekayasa Perangkat Lunak (RPL) - Rabu</option>
+            <option value="Pengalaman Pengguna (UX)">Pengalaman Pengguna (UX) - Rabu</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Jenis Evaluasi</label>
+            <select id="quiz-type" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500">
+              <option value="Kuis">Kuis / Quiz</option>
+              <option value="Tugas Besar">Tugas Besar (Tubes)</option>
+              <option value="UTS">Ujian Tengah Semester (UTS)</option>
+              <option value="UAS">Ujian Akhir Semester (UAS)</option>
+              <option value="Praktikum">Praktikum / Asesmen Lab</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Hari Pelaksanaan</label>
+            <select id="quiz-day" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500">
+              <option value="selasa">Selasa (PBO, IoT, Lab Pemweb)</option>
+              <option value="rabu">Rabu (Lab PBO, RPL, UX)</option>
+              <option value="senin">Senin (Simulasi Jaringan, Siber)</option>
+              <option value="kamis">Kamis (Pemweb Teori)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Strategi Belajar</label>
+          <select id="quiz-strategy" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500">
+            <option value="siap-tempur">⚔️ Siap Tempur: Sesi H-2 & H-1 Malam (Direkomendasikan)</option>
+            <option value="fokus-malam">🌙 Fokus H-1: Sesi Malam 20:00 - 21:30</option>
+            <option value="kilat-pagi">⚡ Review Kilat: 30 Menit Sebelum Berangkat Kuliah</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Catatan Kisi-Kisi / Target Materi</label>
+          <input type="text" id="quiz-notes" placeholder="Contoh: Bab 1-3 OOP, Polimorfisme, Latihan Koding PHP" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500">
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeQuizModal()" class="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
+            Batal
+          </button>
+          <button type="submit" class="px-5 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-500 text-white transition shadow-md flex items-center gap-1.5">
+            <span>🚀</span> Aktifkan Persiapan Kuis
+          </button>
+        </div>
+      </form>
+
+      <!-- Active Quizzes List -->
+      <div id="quiz-list-section" class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+        <h4 class="text-xs font-bold text-slate-900 dark:text-white flex items-center justify-between">
+          <span>📋 Kuis / Ujian Aktif Tersimpan:</span>
+          <button onclick="finishAllQuizzes()" class="text-[10px] text-rose-500 hover:underline">Hapus Semua</button>
+        </h4>
+        <div id="quiz-list-container" class="space-y-2 max-h-40 overflow-y-auto">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 7: Panduan DND HP & Notifikasi Android -->
+  <div id="modal-dnd-guide" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop bg-slate-950/60 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-4 my-8">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="p-2.5 rounded-2xl bg-indigo-500/10 text-indigo-500 font-bold text-lg">💡</span>
+          <div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">Solusi Notifikasi & DND HP Android</h3>
+            <p class="text-[11px] text-slate-400">Penjelasan & Cara Otomatisasi Bawaan HP</p>
+          </div>
+        </div>
+        <button onclick="closeDNDGuide()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold text-sm">✕</button>
+      </div>
+
+      <div class="space-y-3.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        
+        <!-- Poin 1 -->
+        <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 space-y-1">
+          <h4 class="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+            <span>❓</span> Kenapa Web Tidak Bisa Otomatis Ubah Tombol DND HP?
+          </h4>
+          <p class="text-[11px] text-amber-900/80 dark:text-amber-200/80">
+            Di Android, browser (Google Chrome) terkunci oleh keamanan sistem (<em>security sandbox</em>). Sistem Android <strong>melarang keras</strong> website untuk mengubah saklar fisik HP seperti mode Jangan Ganggu (DND), Airplane Mode, atau volume HP. Label status DND di aplikasi adalah <strong>rekomendasi status</strong> agar Joan tahu setelan apa yang harus dipakai.
+          </p>
+        </div>
+
+        <!-- Poin 2 -->
+        <div class="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 space-y-2">
+          <h4 class="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+            <span>⚡</span> TRIK JITU: Cara Otomatisasi DND di Android 100%!
+          </h4>
+          <p class="text-[11px] text-emerald-950 dark:text-emerald-200">
+            Android punya fitur bawaan: <strong>Aturan Otomatis DND Berdasarkan Kalender</strong>!
+          </p>
+          <ol class="list-decimal list-inside space-y-1 text-[11px] text-emerald-950 dark:text-emerald-200 pl-1">
+            <li>Klik tombol <strong>"Unduh Kalender HP (.ics)"</strong> di bawah.</li>
+            <li>Buka file <code>jadwal_kuliah_joan.ics</code> yang terunduh, lalu tap <strong>Tambahkan Semua ke Kalender</strong>.</li>
+            <li>Di HP Android Joan, buka <strong>Pengaturan > Suara & Getaran > Jangan Ganggu > Jadwal Otomatis > Pilih "Berdasarkan Acara Kalender"</strong>.</li>
+          </ol>
+          <p class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+            🎉 Selesai! Sekarang HP Joan otomatis silent saat jam kuliah berlangsung, dan otomatis bunyi kembali begitu kelas bubar!
+          </p>
+        </div>
+
+        <!-- Poin 3 -->
+        <div class="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 space-y-1">
+          <h4 class="font-bold text-blue-800 dark:text-blue-300 flex items-center gap-1.5">
+            <span>🔋</span> Kenapa Notifikasi Hilang Saat Aplikasi Ditutup di HP?
+          </h4>
+          <p class="text-[11px] text-blue-950 dark:text-blue-200">
+            Android mematikan timer background saat aplikasi di-swipe kill dari Recent Apps untuk hemat baterai. Agar notifikasi web tetap jalan:
+          </p>
+          <ul class="list-disc list-inside space-y-1 text-[11px] text-blue-950 dark:text-blue-200 pl-1">
+            <li>Di menu <em>Recent Apps</em> (layar ganti aplikasi), tekan lama Chrome lalu klik <strong>Ikon Gembok (Lock)</strong>.</li>
+            <li>Di Pengaturan HP > Aplikasi > Chrome > Baterai > Pilih <strong>"Tidak Dibatasi" (Unrestricted)</strong>.</li>
+          </ul>
+        </div>
+
+      </div>
+
+      <div class="pt-2 flex items-center justify-between gap-2">
+        <button onclick="exportToICS()" class="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-sm flex items-center gap-1.5">
+          <span>📅</span> Unduh Kalender HP (.ics) Sekarang
+        </button>
+        <button onclick="closeDNDGuide()" class="px-5 py-2 text-xs font-bold rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 transition">
+          Mengerti!
         </button>
       </div>
     </div>

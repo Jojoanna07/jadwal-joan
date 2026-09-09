@@ -177,6 +177,7 @@ let currentDay = 'senin';
 let currentView = 'today'; // 'today' | 'weekly' | 'custom' | 'settings'
 let scheduleData = {};
 let habitsData = {};
+let quizzesData = []; // Mode Kuis & Ujian
 let soundEnabled = true;
 let notificationsEnabled = false;
 let masterUnlock = false; // Safety lock for default schedules
@@ -184,7 +185,7 @@ let audioCtx = null;
 let lastNotifiedEventId = null;
 
 const dayKeys = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
-const CURRENT_APP_VERSION = 'v3.0_sem5_verified';
+const CURRENT_APP_VERSION = 'v3.2_sem5_verified';
 
 function initData() {
   const savedVersion = localStorage.getItem('joan_app_version');
@@ -215,6 +216,22 @@ function initData() {
     habitsData = {};
   }
 
+  const savedQuizzes = localStorage.getItem('joan_quizzes_data');
+  if (savedQuizzes) {
+    try {
+      quizzesData = JSON.parse(savedQuizzes);
+    } catch (e) {
+      quizzesData = [];
+    }
+  } else {
+    quizzesData = [];
+  }
+
+  // Apply active quizzes to schedule
+  if (quizzesData.length > 0) {
+    applyQuizzesToSchedule();
+  }
+
   // Set default day to today
   const todayIdx = new Date().getDay();
   currentDay = dayKeys[todayIdx];
@@ -238,6 +255,10 @@ function saveSchedule() {
 
 function saveHabits() {
   localStorage.setItem('joan_habits_data', JSON.stringify(habitsData));
+}
+
+function saveQuizzes() {
+  localStorage.setItem('joan_quizzes_data', JSON.stringify(quizzesData));
 }
 
 // --- MULTI-VIEW NAVIGATION ---
@@ -338,11 +359,31 @@ async function requestNotificationPermission() {
 }
 
 function testNotification() {
+  playChime();
   if (Notification.permission === "granted") {
-    new Notification("🎯 Pengingat DND Joan: Uji Coba Berhasil!", {
-      body: "Ini contoh notifikasi reminder saat masuk waktu aktivitas baru. HP siap disesuaikan!",
-      icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔕</text></svg>"
-    });
+    const title = "🎯 Pengingat DND Joan: Uji Coba Berhasil!";
+    const body = "Ini contoh notifikasi reminder saat masuk waktu aktivitas baru. HP siap disesuaikan!";
+    
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready.then(reg => {
+        reg.showNotification(title, {
+          body: body,
+          icon: './icons/icon-192.png',
+          badge: './icons/icon-192.png',
+          tag: 'joan-test-notif',
+          renotify: true,
+          requireInteraction: true,
+          vibrate: [200, 100, 200]
+        });
+      }).catch(() => {
+        new Notification(title, { body: body, icon: './icons/icon-192.png' });
+      });
+    } else {
+      new Notification(title, { body: body, icon: './icons/icon-192.png' });
+    }
+    showToast("🎯 Notifikasi uji coba dikirim!");
+  } else {
+    requestNotificationPermission();
   }
 }
 
@@ -363,13 +404,26 @@ function notifyActivityChange(ev) {
   const title = `[${ev.dndLabel}] Saatnya: ${ev.title}`;
   const body = `Pukul ${ev.start} - ${ev.end}. Harap sesuaikan mode HP ke: ${ev.dndLabel}!`;
 
-  // System Notification
+  // System Notification via Service Worker (Persistent on Android)
   if (Notification.permission === "granted") {
     try {
-      new Notification(title, {
-        body: body,
-        icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔕</text></svg>"
-      });
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then(reg => {
+          reg.showNotification(title, {
+            body: body,
+            icon: './icons/icon-192.png',
+            badge: './icons/icon-192.png',
+            tag: 'joan-activity',
+            renotify: true,
+            requireInteraction: true,
+            vibrate: [200, 100, 200]
+          });
+        }).catch(() => {
+          new Notification(title, { body: body, icon: './icons/icon-192.png' });
+        });
+      } else {
+        new Notification(title, { body: body, icon: './icons/icon-192.png' });
+      }
     } catch (e) {
       console.log('Notification error', e);
     }
@@ -412,6 +466,7 @@ function renderTodayView() {
               <span class="${ev.badge} px-2 py-0.5 rounded-md text-[10px] font-semibold">${ev.tag.toUpperCase()}</span>
               <span class="${ev.dnd} px-2 py-0.5 rounded-md text-[10px] font-semibold">${ev.dndLabel}</span>
               ${isNow ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500 text-white animate-pulse">SEDANG BERJALAN</span>' : ''}
+              ${ev.isQuizPrep ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-600 text-white animate-pulse">🔥 PERSIAPAN KUIS</span>' : ''}
               ${ev.isCustom ? '<span class="badge-custom px-2 py-0.5 rounded-md text-[10px] font-bold">AGENDA TAMBAHAN</span>' : ''}
               ${isLocked ? '<span class="badge-locked px-2 py-0.5 rounded-md text-[10px] font-medium" title="Jadwal pokok terkunci">🔒 Default</span>' : ''}
             </div>
@@ -429,6 +484,7 @@ function renderTodayView() {
   }).join('');
 
   renderHabits();
+  renderQuizBanner();
 }
 
 // 2. WEEKLY VIEW
@@ -482,6 +538,7 @@ function renderWeeklyView() {
               <span class="text-xs font-mono font-bold text-slate-900 dark:text-white">${ev.start} - ${ev.end}</span>
               <span class="${ev.badge} px-2 py-0.5 rounded-md text-[10px] font-semibold">${ev.tag.toUpperCase()}</span>
               <span class="${ev.dnd} px-2 py-0.5 rounded-md text-[10px] font-semibold">${ev.dndLabel}</span>
+              ${ev.isQuizPrep ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-600 text-white">🔥 PERSIAPAN KUIS</span>' : ''}
               ${ev.isCustom ? '<span class="badge-custom px-2 py-0.5 rounded-md text-[10px] font-bold">AGENDA TAMBAHAN</span>' : ''}
               ${isLocked ? '<span class="badge-locked px-2 py-0.5 rounded-md text-[10px] font-medium">🔒 Default</span>' : ''}
             </div>
@@ -999,6 +1056,455 @@ function showToast(msg) {
   setTimeout(() => {
     toast.classList.add('hidden');
   }, 4000);
+}
+
+// --- MODE KUIS & UJIAN (EXAM PREP AUTO-SCHEDULER) ---
+function openQuizModal() {
+  document.getElementById('modal-quiz').classList.remove('hidden');
+  renderQuizList();
+}
+
+function closeQuizModal() {
+  document.getElementById('modal-quiz').classList.add('hidden');
+}
+
+function renderQuizList() {
+  const container = document.getElementById('quiz-list-container');
+  if (!container) return;
+
+  if (quizzesData.length === 0) {
+    container.innerHTML = `<p class="text-xs text-slate-400 italic">Belum ada persiapan kuis yang aktif.</p>`;
+    return;
+  }
+
+  container.innerHTML = quizzesData.map(q => `
+    <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+      <div class="space-y-0.5">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500 text-white">${q.type.toUpperCase()}</span>
+          <strong class="text-xs text-slate-900 dark:text-white">${q.course}</strong>
+          <span class="text-[11px] text-slate-400 font-medium">(${q.day.toUpperCase()})</span>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">
+          Strategi: <em>${q.strategy}</em> ${q.notes ? `• Catatan: "${q.notes}"` : ''}
+        </p>
+      </div>
+      <button onclick="finishQuiz(${q.id})" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-200 transition">
+        Selesai ✅
+      </button>
+    </div>
+  `).join('');
+}
+
+function saveQuiz(e) {
+  e.preventDefault();
+  const course = document.getElementById('quiz-course').value;
+  const type = document.getElementById('quiz-type').value;
+  const day = document.getElementById('quiz-day').value;
+  const strategy = document.getElementById('quiz-strategy').value;
+  const notes = document.getElementById('quiz-notes').value.trim();
+
+  const newQuiz = {
+    id: Date.now(),
+    course: course,
+    type: type,
+    day: day,
+    strategy: strategy,
+    notes: notes,
+    createdAt: new Date().toISOString()
+  };
+
+  quizzesData.push(newQuiz);
+  saveQuizzes();
+  applyQuizzesToSchedule();
+  closeQuizModal();
+  switchView(currentView);
+  playChime();
+  showToast(`🎯 Mode Persiapan ${type} ${course} aktif! Jadwal belajar otomatis disisipkan.`);
+}
+
+function finishQuiz(id) {
+  quizzesData = quizzesData.filter(q => q.id !== id);
+  saveQuizzes();
+  applyQuizzesToSchedule();
+  renderQuizList();
+  switchView(currentView);
+  playChime();
+  showToast("✅ Kuis telah ditandai selesai! Jadwal belajar kembali ke ritme normal.");
+}
+
+function finishAllQuizzes() {
+  if (confirm("Hapus semua persiapan kuis dan kembalikan seluruh jadwal belajar ke default?")) {
+    quizzesData = [];
+    saveQuizzes();
+    applyQuizzesToSchedule();
+    renderQuizList();
+    switchView(currentView);
+    playChime();
+    showToast("✅ Semua persiapan kuis telah diselesaikan & dibersihkan.");
+  }
+}
+
+function renderQuizBanner() {
+  const banner = document.getElementById('quiz-active-banner');
+  if (!banner) return;
+
+  if (quizzesData.length === 0) {
+    banner.classList.add('hidden');
+    return;
+  }
+
+  banner.classList.remove('hidden');
+  const primaryQuiz = quizzesData[quizzesData.length - 1];
+  const titleEl = document.getElementById('quiz-badge-title');
+  const descEl = document.getElementById('quiz-badge-desc');
+
+  if (titleEl) {
+    titleEl.textContent = `${primaryQuiz.type}: ${primaryQuiz.course} (${primaryQuiz.day.toUpperCase()})`;
+  }
+  if (descEl) {
+    descEl.textContent = `Sesi belajar intensif aktif untuk ${primaryQuiz.course}. Jam tidur 22:30 & Sabat tetap terjaga!`;
+  }
+}
+
+function applyQuizzesToSchedule() {
+  // 1. Clean out previous quiz study events from all days
+  for (const d of Object.keys(scheduleData)) {
+    scheduleData[d].events = scheduleData[d].events.filter(ev => !ev.isQuizPrep);
+  }
+
+  // 2. Inject new quiz study blocks for active quizzes
+  for (const q of quizzesData) {
+    const courseShort = q.course.split('(')[0].trim();
+    const quizTitle = `${q.type} ${courseShort}`;
+
+    if (q.day === 'selasa') {
+      // Tuesday Quiz (e.g. PBO, Platform IoT, Lab Pemweb)
+      if (q.strategy === 'siap-tempur' || q.strategy === 'fokus-malam') {
+        // H-1: Senin Malam (20:00 - 21:30)
+        scheduleData['senin'].events.push({
+          id: `quiz-prep-${q.id}-sen-malam`,
+          start: "20:00",
+          end: "21:30",
+          title: `🔥 [PERSIAPAN ${q.type.toUpperCase()}] ${quizTitle}: Bedah Materi & Soal`,
+          tag: "study",
+          badge: "badge-study",
+          icon: "🎯",
+          dnd: "dnd-focus",
+          dndLabel: "🎯 Focus",
+          type: "float",
+          isQuizPrep: true,
+          quizId: q.id,
+          detail: `Sesi H-1 Menjelang ${quizTitle} Selasa. Catatan: ${q.notes || 'Fokus konsep penting'}. Tidur 22:30 tetap wajib!`
+        });
+      }
+
+      if (q.strategy === 'siap-tempur') {
+        // H-2: Minggu Malam (19:30 - 21:00)
+        scheduleData['minggu'].events.push({
+          id: `quiz-prep-${q.id}-min-malam`,
+          start: "19:30",
+          end: "21:00",
+          title: `🔥 [PERSIAPAN ${q.type.toUpperCase()}] ${quizTitle}: Pemahaman Fondasi Teori`,
+          tag: "study",
+          badge: "badge-study",
+          icon: "🎯",
+          dnd: "dnd-focus",
+          dndLabel: "🎯 Focus",
+          type: "float",
+          isQuizPrep: true,
+          quizId: q.id,
+          detail: `Sesi H-2 Persiapan Kuis Selasa. Catatan: ${q.notes || 'Review bab awal'}.`
+        });
+
+        // Buffer Senin Sore (17:00 - 18:00)
+        scheduleData['senin'].events.push({
+          id: `quiz-prep-${q.id}-sen-buffer`,
+          start: "17:00",
+          end: "18:00",
+          title: `⚡ [REVIEW SORE] Rangkuman Kilat ${quizTitle}`,
+          tag: "study",
+          badge: "badge-study",
+          icon: "🎯",
+          dnd: "dnd-focus",
+          dndLabel: "🎯 Focus",
+          type: "float",
+          isQuizPrep: true,
+          quizId: q.id,
+          detail: `Memanfaatkan buffer zone sore untuk mengulas rumus/kisi-kisi.`
+        });
+      }
+
+      if (q.strategy === 'kilat-pagi') {
+        scheduleData['selasa'].events.push({
+          id: `quiz-prep-${q.id}-sel-pagi`,
+          start: "05:40",
+          end: "06:05",
+          title: `⚡ [REVIEW KILAT PAGI] Rumus Ringkas ${quizTitle}`,
+          tag: "study",
+          badge: "badge-study",
+          icon: "🎯",
+          dnd: "dnd-focus",
+          dndLabel: "🎯 Focus",
+          type: "float",
+          isQuizPrep: true,
+          quizId: q.id,
+          detail: `Sambil sarapan di kos sebelum berangkat jam 06:05 ke GKU Lt 5.`
+        });
+      }
+    } else if (q.day === 'rabu') {
+      // Wednesday Quiz (e.g. Lab PBO, RPL, Pengalaman Pengguna)
+      if (q.strategy === 'siap-tempur' || q.strategy === 'fokus-malam') {
+        // H-1: Selasa Malam (19:30 - 21:00)
+        scheduleData['selasa'].events.push({
+          id: `quiz-prep-${q.id}-sel-malam`,
+          start: "19:30",
+          end: "21:00",
+          title: `🔥 [PERSIAPAN ${q.type.toUpperCase()}] ${quizTitle}: Latihan Koding / Studi Kasus`,
+          tag: "study",
+          badge: "badge-study",
+          icon: "🎯",
+          dnd: "dnd-focus",
+          dndLabel: "🎯 Focus",
+          type: "float",
+          isQuizPrep: true,
+          quizId: q.id,
+          detail: `Sesi H-1 Menjelang ${quizTitle} Rabu. Tidur 22:30 tetap terlindungi!`
+        });
+      }
+
+      if (q.strategy === 'siap-tempur') {
+        // H-2: Senin Malam (20:00 - 21:30)
+        scheduleData['senin'].events.push({
+          id: `quiz-prep-${q.id}-sen-malam2`,
+          start: "20:00",
+          end: "21:30",
+          title: `🔥 [PERSIAPAN ${q.type.toUpperCase()}] ${quizTitle}: Review Modul`,
+          tag: "study",
+          badge: "badge-study",
+          icon: "🎯",
+          dnd: "dnd-focus",
+          dndLabel: "🎯 Focus",
+          type: "float",
+          isQuizPrep: true,
+          quizId: q.id,
+          detail: `Sesi H-2 Persiapan Kuis Rabu.`
+        });
+      }
+
+      if (q.strategy === 'kilat-pagi') {
+        scheduleData['rabu'].events.push({
+          id: `quiz-prep-${q.id}-rab-pagi`,
+          start: "05:35",
+          end: "06:00",
+          title: `⚡ [REVIEW KILAT PAGI] Ringkasan Materi ${quizTitle}`,
+          tag: "study",
+          badge: "badge-study",
+          icon: "🎯",
+          dnd: "dnd-focus",
+          dndLabel: "🎯 Focus",
+          type: "float",
+          isQuizPrep: true,
+          quizId: q.id,
+          detail: `Review kilat sebelum berangkat 06:00 ke TULT.`
+        });
+      }
+    } else if (q.day === 'kamis') {
+      // Thursday Quiz (e.g. Pemweb Teori)
+      if (q.strategy === 'siap-tempur' || q.strategy === 'fokus-malam') {
+        scheduleData['rabu'].events.push({
+          id: `quiz-prep-${q.id}-rab-malam`,
+          start: "20:30",
+          end: "21:45",
+          title: `🔥 [PERSIAPAN ${q.type.toUpperCase()}] ${quizTitle}: Pemantapan Teori`,
+          tag: "study",
+          badge: "badge-study",
+          icon: "🎯",
+          dnd: "dnd-focus",
+          dndLabel: "🎯 Focus",
+          type: "float",
+          isQuizPrep: true,
+          quizId: q.id,
+          detail: `Sesi H-1 Menjelang ${quizTitle} Kamis.`
+        });
+      }
+
+      if (q.strategy === 'siap-tempur') {
+        scheduleData['selasa'].events.push({
+          id: `quiz-prep-${q.id}-sel-malam3`,
+          start: "20:30",
+          end: "21:30",
+          title: `🔥 [PERSIAPAN ${q.type.toUpperCase()}] ${quizTitle}: Kisi-Kisi`,
+          tag: "study",
+          badge: "badge-study",
+          icon: "🎯",
+          dnd: "dnd-focus",
+          dndLabel: "🎯 Focus",
+          type: "float",
+          isQuizPrep: true,
+          quizId: q.id,
+          detail: `Sesi H-2 Persiapan Kuis Kamis.`
+        });
+      }
+    } else if (q.day === 'senin') {
+      // Monday Quiz (e.g. Simulasi Jaringan, Keamanan Siber)
+      // PROTECT SABBATH: Friday 18:00 to Saturday 18:00 has NO assignments!
+      scheduleData['minggu'].events.push({
+        id: `quiz-prep-${q.id}-min-siang`,
+        start: "13:30",
+        end: "15:30",
+        title: `🔥 [PERSIAPAN ${q.type.toUpperCase()}] ${quizTitle}: Sesi Siang Mandiri`,
+        tag: "study",
+        badge: "badge-study",
+        icon: "🎯",
+        dnd: "dnd-focus",
+        dndLabel: "🎯 Focus",
+        type: "float",
+        isQuizPrep: true,
+        quizId: q.id,
+        detail: `Persiapan fokus Minggu siang. Sabat tetap kudus & steril tugas!`
+      });
+
+      scheduleData['minggu'].events.push({
+        id: `quiz-prep-${q.id}-min-malam2`,
+        start: "19:30",
+        end: "21:00",
+        title: `🔥 [PEMANTAPAN H-1] ${quizTitle}: Bedah Kisi-Kisi & Praktik`,
+        tag: "study",
+        badge: "badge-study",
+        icon: "🎯",
+        dnd: "dnd-focus",
+        dndLabel: "🎯 Focus",
+        type: "float",
+        isQuizPrep: true,
+        quizId: q.id,
+        detail: `Sesi H-1 sebelum Senin. Selesai 21:00 agar tidur 22:30 tidak terganggu.`
+      });
+
+      if (q.strategy === 'siap-tempur') {
+        scheduleData['kamis'].events.push({
+          id: `quiz-prep-${q.id}-kam-siang`,
+          start: "13:30",
+          end: "15:00",
+          title: `🔥 [PERSIAPAN AWAL] ${quizTitle}: Ringkasan Catatan`,
+          tag: "study",
+          badge: "badge-study",
+          icon: "🎯",
+          dnd: "dnd-focus",
+          dndLabel: "🎯 Focus",
+          type: "float",
+          isQuizPrep: true,
+          quizId: q.id,
+          detail: `Cicil persiapan di Kamis siang santai.`
+        });
+      }
+    }
+  }
+
+  // 3. Re-sort all day schedules
+  for (const d of Object.keys(scheduleData)) {
+    scheduleData[d].events.sort((a, b) => {
+      const [aH, aM] = a.start.split(':').map(Number);
+      const [bH, bM] = b.start.split(':').map(Number);
+      return (aH * 60 + aM) - (bH * 60 + bM);
+    });
+  }
+
+  saveSchedule();
+  renderQuizBanner();
+}
+
+// --- DND GUIDE MODAL ---
+function openDNDGuide() {
+  document.getElementById('modal-dnd-guide').classList.remove('hidden');
+}
+
+function closeDNDGuide() {
+  document.getElementById('modal-dnd-guide').classList.add('hidden');
+}
+
+// --- EXPORT TO ICALENDAR (.ICS) FOR ANDROID SYSTEM CALENDAR & DND ---
+function exportToICS() {
+  const eventsToExport = [];
+
+  // Reference week dates (2026-09-07 is Monday)
+  const dayDates = {
+    'senin': { date: '20260907', byDay: 'MO' },
+    'selasa': { date: '20260908', byDay: 'TU' },
+    'rabu': { date: '20260909', byDay: 'WE' },
+    'kamis': { date: '20260910', byDay: 'TH' },
+    'jumat': { date: '20260911', byDay: 'FR' },
+    'sabtu': { date: '20260912', byDay: 'SA' },
+    'minggu': { date: '20260913', byDay: 'SU' }
+  };
+
+  for (const [dayKey, dayObj] of Object.entries(scheduleData)) {
+    const dayMeta = dayDates[dayKey];
+    if (!dayMeta || !dayObj.events) continue;
+
+    for (const ev of dayObj.events) {
+      // Export kuliah, sabat, quiz prep, and critical departure anchors
+      if (ev.tag === 'kuliah' || ev.tag === 'sabat' || ev.isQuizPrep || (ev.type === 'anchor' && ev.title.includes('Berangkat'))) {
+        const startClean = ev.start.replace(':', '') + '00';
+        const endClean = ev.end.replace(':', '') + '00';
+
+        eventsToExport.push({
+          uid: `joan-${dayKey}-${ev.id}@jadwal-joan.app`,
+          start: `${dayMeta.date}T${startClean}`,
+          end: `${dayMeta.date}T${endClean}`,
+          byDay: dayMeta.byDay,
+          summary: ev.title,
+          description: `${ev.detail || ''} | Rekomendasi DND: ${ev.dndLabel}`,
+          location: ev.detail && ev.detail.includes('Ruang:') ? ev.detail.split('Ruang:')[1].split('•')[0].trim() : 'Telkom University'
+        });
+      }
+    }
+  }
+
+  let icsContent = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Joan Schedule//Jadwal Kuliah Joan Tel-U//ID',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:Jadwal Kuliah & Rutinitas Joan',
+    'X-WR-TIMEZONE:Asia/Jakarta'
+  ];
+
+  for (const ev of eventsToExport) {
+    icsContent.push('BEGIN:VEVENT');
+    icsContent.push(`UID:${ev.uid}`);
+    icsContent.push(`DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`);
+    icsContent.push(`DTSTART;TZID=Asia/Jakarta:${ev.start}`);
+    icsContent.push(`DTEND;TZID=Asia/Jakarta:${ev.end}`);
+    icsContent.push(`RRULE:FREQ=WEEKLY;BYDAY=${ev.byDay}`);
+    icsContent.push(`SUMMARY:${ev.summary}`);
+    icsContent.push(`LOCATION:${ev.location}`);
+    icsContent.push(`DESCRIPTION:${ev.description}`);
+    icsContent.push('STATUS:CONFIRMED');
+    // 15-minute popup alarm
+    icsContent.push('BEGIN:VALARM');
+    icsContent.push('TRIGGER:-PT15M');
+    icsContent.push('ACTION:DISPLAY');
+    icsContent.push(`DESCRIPTION:Pengingat 15 menit: ${ev.summary}`);
+    icsContent.push('END:VALARM');
+    icsContent.push('END:VEVENT');
+  }
+
+  icsContent.push('END:VCALENDAR');
+
+  const blob = new Blob([icsContent.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'jadwal_kuliah_joan.ics';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+
+  playChime();
+  showToast('📅 File .ics berhasil diunduh! Buka file ini di HP untuk sinkronisasi Kalender.');
 }
 
 // --- INITIALIZATION ---
