@@ -5,97 +5,97 @@
  * Web Notifications API untuk Reminder DND HP, & Dukungan Mobile PWA.
  */
 
-// --- DATA JADWAL DEFAULT JOAN (TERKUNCI SECARA DEFAULT) ---
+// --- DATA JADWAL DEFAULT JOAN v3.0 (TELKOM UNIVERSITY SEMESTER 5) ---
 const DEFAULT_SCHEDULE = {
   senin: {
-    title: "Senin: Network & Cyber Security",
-    intensity: "Ritme Moderat",
-    desc: "Kuliah mulai 09:30. Pagi fokus workout & sarapan tenang. Malam latihan keyboard 60m.",
+    title: "Senin: Network Simulation & Cyber Security",
+    intensity: "Ritme Moderat (Kuliah 09:30 - 16:30)",
+    desc: "Kuliah di Cacuk mulai 09:30. Berangkat 09:15 (maks 15m). Siang jeda santai 1 jam di Cacuk. Malam latihan keyboard 60m.",
     sleepTarget: "6.5 Jam (Tidur 22:30)",
     hobbyTarget: "60m (Keyboard)",
     events: [
       { id: "sen-1", start: "06:00", end: "06:15", title: "Bangun, Minum Air 500ml & Rapi Kasur", tag: "kos", badge: "badge-kos", icon: "🌅", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
       { id: "sen-2", start: "06:15", end: "06:45", title: "Workout Ringan di Kos & Teh Hangat", tag: "kos", badge: "badge-kos", icon: "🧘", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
       { id: "sen-3", start: "06:45", end: "07:30", title: "Mandi Pagi Segar, Skincare & Outfit Kampus", tag: "kos", badge: "badge-kos", icon: "🚿", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "sen-4", start: "07:30", end: "08:30", title: "Sarapan Tenang & Preview Silabus Kuliah", tag: "study", badge: "badge-study", icon: "🍳", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
-      { id: "sen-5", start: "08:30", end: "09:15", title: "Komutasi ke Kampus Telkom University", tag: "kos", badge: "badge-kos", icon: "🛵", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "sen-6", start: "09:30", end: "12:30", title: "KULIAH 1: Simulasi Jaringan (CBK4YDB3)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Ruang Lab / Kelas Jaringan", isDefault: true },
-      { id: "sen-7", start: "12:30", end: "13:30", title: "Makan Siang & Istirahat Santai", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "sen-8", start: "13:30", end: "16:30", title: "KULIAH 2: Keamanan Siber (CBK3AAB3)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true },
-      { id: "sen-9", start: "16:30", end: "17:15", title: "Pulang ke Kos & Cuci Muka/Kaki", tag: "kos", badge: "badge-kos", icon: "🛵", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "sen-10", start: "17:15", end: "18:00", title: "Buffer Zone: Beres Meja / Rapat Cadangan", tag: "buffer", badge: "badge-buffer", icon: "🧽", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "buffer", isDefault: true },
+      { id: "sen-4", start: "07:30", end: "09:15", title: "Sarapan Tenang, Cek Materi & Santai Pagi di Kos", tag: "study", badge: "badge-study", icon: "🍳", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", detail: "Pagi santai tanpa buru-buru, jalan ke Cacuk hanya butuh 15 menit", isDefault: true },
+      { id: "sen-5", start: "09:15", end: "09:30", title: "Berangkat ke Kampus (KU1 / Cacuk) - 15 Menit", tag: "kos", badge: "badge-kos", icon: "🚶‍♀️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "Maksimal 15 menit sebelum kelas (09:15). Menuju Ruang (A303A) KU1.03.05.", isDefault: true },
+      { id: "sen-6", start: "09:30", end: "12:30", title: "KULIAH 1: Simulasi Jaringan (CBK4YBB3)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Ruang: (A303A) KU1.03.05 • BS1IT-47-REG-GAB • Dosen: SBG", isDefault: true },
+      { id: "sen-7", start: "12:30", end: "13:30", title: "Makan Siang Santai & Jeda Menuju Kelas 2", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "Istirahat santai 1 jam di Cacuk / kantin. Kelas berikutnya tetap di Cacuk ((A204B) KU1.02.08).", isDefault: true },
+      { id: "sen-8", start: "13:30", end: "16:30", title: "KULIAH 2: Keamanan Siber (CBK3AAB3)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Ruang: (A204B) KU1.02.08 • BS1IT-48-REG-03 (Kelas Asal) • Dosen: SBG", isDefault: true },
+      { id: "sen-9", start: "16:30", end: "17:00", title: "Pulang ke Kos (Jalan Santai dari Cacuk 15m)", tag: "kos", badge: "badge-kos", icon: "🚶‍♀️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "sen-10", start: "17:00", end: "18:00", title: "Buffer Zone: Beres Meja / Rapat Cadangan", tag: "buffer", badge: "badge-buffer", icon: "🧽", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "buffer", isDefault: true },
       { id: "sen-11", start: "18:00", end: "19:00", title: "Mandi Sore & Makan Malam", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
       { id: "sen-12", start: "19:00", end: "20:00", title: "Latihan Keyboard Elektrik (Headphone ON)", tag: "hobi", badge: "badge-hobi", icon: "🎹", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", detail: "Fokus fingering & pelajari 1 lagu", isDefault: true },
       { id: "sen-13", start: "20:00", end: "21:30", title: "Review Materi Kuliah / Cicil Laporan", tag: "study", badge: "badge-study", icon: "💻", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", isDefault: true },
       { id: "sen-14", start: "21:30", end: "22:15", title: "Guilt-Free Leisure: YouTube / Santai", tag: "leisure", badge: "badge-leisure", icon: "🛋️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
-      { id: "sen-15", start: "22:15", end: "22:30", title: "Wind Down, Siapkan Tas & Set Alarm 05:00", tag: "sleep", badge: "badge-sleep", icon: "🌙", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true },
-      { id: "sen-16", start: "22:30", end: "05:00", title: "Tidur Malam Wajib (Persiapan Subuh)", tag: "sleep", badge: "badge-sleep", icon: "😴", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true }
+      { id: "sen-15", start: "22:15", end: "22:30", title: "Wind Down, Siapkan Tas & Set Alarm 05:00", tag: "sleep", badge: "badge-sleep", icon: "🌙", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Siapkan bekal snack/roti & botol minum untuk Selasa marathon!", isDefault: true },
+      { id: "sen-16", start: "22:30", end: "05:00", title: "Tidur Malam Wajib (Persiapan Selasa Subuh)", tag: "sleep", badge: "badge-sleep", icon: "😴", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true }
     ]
   },
   selasa: {
-    title: "Selasa: Marathon Day (9 Jam Kelas)",
-    intensity: "Intensitas Tinggi (06:30 - 15:30)",
-    desc: "06:30 - 15:30 nonstop. Sore wajib dekompresi nap, malam buka buku latihan Jepang.",
+    title: "Selasa: Marathon Day (9 Jam Kelas Nonstop)",
+    intensity: "Intensitas Sangat Tinggi (06:30 - 15:30 Nonstop)",
+    desc: "Berangkat maks 06:05 ke GKU Lt 5. 9 jam nonstop tanpa jeda makan siang resmi. 15:30 langsung makan sore pemulihan.",
     sleepTarget: "6.5 Jam (Tidur 22:30)",
     hobbyTarget: "60m (Buku Jepang)",
     events: [
       { id: "sel-1", start: "05:00", end: "05:20", title: "Bangun Subuh, Rapi Kasur & Air Putih", tag: "kos", badge: "badge-kos", icon: "🌅", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "sel-2", start: "05:20", end: "05:55", title: "Mandi Segar & Cek Charger/Laptop", tag: "kos", badge: "badge-kos", icon: "🚿", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "sel-3", start: "05:55", end: "06:15", title: "Sarapan Praktis (Roti/Susu/Energen)", tag: "kos", badge: "badge-kos", icon: "🥪", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "sel-4", start: "06:15", end: "06:30", title: "Berangkat ke Kampus Pagi", tag: "kos", badge: "badge-kos", icon: "🛵", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "sel-5", start: "06:30", end: "09:30", title: "KULIAH 1: Pemrograman Berorientasi Objek (OOP)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "CBK3CAB4", isDefault: true },
-      { id: "sel-6", start: "09:30", end: "12:30", title: "KULIAH 2: Pemrograman Platform & IoT", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "CBK1EAB3", isDefault: true },
-      { id: "sel-7", start: "12:30", end: "13:00", title: "Makan Siang Cepat & Istirahat Mata", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "sel-8", start: "13:00", end: "15:30", title: "KULIAH 3: Pemrograman Web (CBK1DAB3)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true },
-      { id: "sel-9", start: "15:30", end: "16:15", title: "Pulang ke Kos & Mandi Hangat", tag: "kos", badge: "badge-kos", icon: "🛵", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "sel-10", start: "16:15", end: "17:30", title: "Deep Rest & Power Nap (Dekompresi Otak)", tag: "leisure", badge: "badge-leisure", icon: "🛋️", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "float", isDefault: true },
-      { id: "sel-11", start: "17:30", end: "18:30", title: "Buffer Zone: Slot Rapat Dadakan / Jalan Sore", tag: "buffer", badge: "badge-buffer", icon: "🧽", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "buffer", isDefault: true },
-      { id: "sel-12", start: "18:30", end: "19:30", title: "Makan Malam Enak", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "sel-13", start: "19:30", end: "20:30", title: "Buku Latihan Bahasa Jepang (Fisik)", tag: "jepang", badge: "badge-jepang", icon: "🇯🇵", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", detail: "Target tegas: 2-3 halaman tata bahasa & kanji", isDefault: true },
-      { id: "sel-14", start: "20:30", end: "21:30", title: "Membaca Buku Santai Non-Layar", tag: "leisure", badge: "badge-leisure", icon: "📖", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
-      { id: "sel-15", start: "21:30", end: "22:15", title: "Leha-Leha Bebas & Chat Santai", tag: "leisure", badge: "badge-leisure", icon: "🛋️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
-      { id: "sel-16", start: "22:15", end: "22:30", title: "Beres Meja & Pasang Alarm 05:00", tag: "sleep", badge: "badge-sleep", icon: "🌙", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true },
-      { id: "sel-17", start: "22:30", end: "05:00", title: "Tidur Malam Wajib (Persiapan Rabu Subuh)", tag: "sleep", badge: "badge-sleep", icon: "😴", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true }
+      { id: "sel-2", start: "05:20", end: "05:40", title: "Mandi Segar & Cek Charger/Laptop", tag: "kos", badge: "badge-kos", icon: "🚿", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "sel-3", start: "05:40", end: "06:05", title: "Sarapan Padat Energi & Siapkan Pocket Snack", tag: "kos", badge: "badge-kos", icon: "🥪", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "WAJIB SARAPAN PADAT & bawa biskuit/roti ganjal + tumbler air di tas karena 9 jam nonstop tanpa istirahat makan siang resmi!", isDefault: true },
+      { id: "sel-4", start: "06:05", end: "06:30", title: "Berangkat ke GKU (KU3.05.15 Lt 5) - Maks 06:05!", tag: "kos", badge: "badge-kos", icon: "🚶‍♀️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "MAKSIMAL 06:05 BERANGKAT! GKU Lt 5 butuh 25–30 menit jalan + antre lift pagi.", isDefault: true },
+      { id: "sel-5", start: "06:30", end: "09:30", title: "KULIAH 1: Pemrograman Berorientasi Objek (OOP)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Ruang: KU3.05.15 (GKU Lt 5) • BS1IT-48-REG-03 (Kelas Asal) • Dosen: TRK", isDefault: true },
+      { id: "sel-6", start: "09:30", end: "12:30", title: "KULIAH 2: Pemrograman Platform & IoT", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "⚠️ BEDA KELAS (05)! Ruang: (A308B) KU1.03.10 (Cacuk Lt 3) • Dosen: UIR • JANGAN TELAT 1 MENIT PUN! Begitu PBO selesai langsung meluncur ke Cacuk.", isDefault: true },
+      { id: "sel-7", start: "12:30", end: "15:30", title: "KULIAH 3: Praktikum Pemrograman Web (Lab)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "🚨 BEDA KELAS (01) & PRAKTIKUM LAB! Ruang: LAB 0605 (TULT Lt 6) • Dosen: MTD • ULTRA STRICT: JANGAN TELAT 5 MENIT PUN! Ganjal perut dengan pocket snack saat transisi.", isDefault: true },
+      { id: "sel-8", start: "15:30", end: "16:30", title: "Makan Sore Pemulihan / Late Lunch & Pulang Kos", tag: "kos", badge: "badge-kos", icon: "🍜", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "SEGERA MAKAN! Marathon 9 jam kelas tuntas. Nikmati makan sore enak & bergizi untuk pemulihan energi.", isDefault: true },
+      { id: "sel-9", start: "16:30", end: "17:30", title: "Deep Rest & Power Nap (Dekompresi Otak)", tag: "leisure", badge: "badge-leisure", icon: "🛋️", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "float", isDefault: true },
+      { id: "sel-10", start: "17:30", end: "18:30", title: "Buffer Zone: Slot Rapat Dadakan / Jalan Sore", tag: "buffer", badge: "badge-buffer", icon: "🧽", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "buffer", isDefault: true },
+      { id: "sel-11", start: "18:30", end: "19:30", title: "Mandi Sore & Camilan Santai", tag: "kos", badge: "badge-kos", icon: "🚿", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "sel-12", start: "19:30", end: "20:30", title: "Buku Latihan Bahasa Jepang (Fisik)", tag: "jepang", badge: "badge-jepang", icon: "🇯🇵", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", detail: "Target tegas: 2-3 halaman tata bahasa & kanji", isDefault: true },
+      { id: "sel-13", start: "20:30", end: "21:30", title: "Membaca Buku Santai Non-Layar", tag: "leisure", badge: "badge-leisure", icon: "📖", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
+      { id: "sel-14", start: "21:30", end: "22:15", title: "Leha-Leha Bebas & Chat Santai", tag: "leisure", badge: "badge-leisure", icon: "🛋️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
+      { id: "sel-15", start: "22:15", end: "22:30", title: "Beres Meja & Pasang Alarm 05:00", tag: "sleep", badge: "badge-sleep", icon: "🌙", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Siapkan bekal snack/minum untuk Rabu maraton!", isDefault: true },
+      { id: "sel-16", start: "22:30", end: "05:00", title: "Tidur Malam Wajib (Persiapan Rabu Subuh)", tag: "sleep", badge: "badge-sleep", icon: "😴", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true }
     ]
   },
   rabu: {
-    title: "Rabu: Second Marathon (OOP, RPL, UX)",
-    intensity: "Intensitas Tinggi (9 Jam Kelas)",
-    desc: "Hari maraton subuh kedua. Malam dialokasikan untuk relaksasi akord keyboard.",
+    title: "Rabu: Second Marathon (PBO Lab, RPL, UX)",
+    intensity: "Intensitas Sangat Tinggi (06:30 - 15:30 Nonstop)",
+    desc: "Berangkat 06:00 ke Lab TULT. Pagi kelas 03 (toleransi aman bersama), siang kelas 05 di Gedung E (ketat!). 15:30 makan sore pemulihan.",
     sleepTarget: "8.0 Jam (Tidur 22:30)",
     hobbyTarget: "60m (Keyboard)",
     events: [
-      { id: "rab-1", start: "05:00", end: "05:55", title: "Bangun Subuh, Rapi Kasur, Mandi Segar", tag: "kos", badge: "badge-kos", icon: "🌅", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "rab-2", start: "05:55", end: "06:30", title: "Sarapan & Menuju Kampus Pagi", tag: "kos", badge: "badge-kos", icon: "🛵", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "rab-3", start: "06:30", end: "09:30", title: "KULIAH 1: Pemrograman Berorientasi Objek", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "CBK3CAB4", isDefault: true },
-      { id: "rab-4", start: "09:30", end: "12:30", title: "KULIAH 2: Rekayasa Perangkat Lunak (RPL)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "CBK1FAB3", isDefault: true },
-      { id: "rab-5", start: "12:30", end: "13:00", title: "Makan Siang & Rehat Sejenak", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "rab-6", start: "13:00", end: "15:30", title: "KULIAH 3: Pengalaman Pengguna (UX)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "CBK3BAB3", isDefault: true },
-      { id: "rab-7", start: "15:30", end: "16:30", title: "Pulang Kos, Ngemil & Rehat", tag: "kos", badge: "badge-kos", icon: "🛵", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "rab-8", start: "16:30", end: "17:30", title: "Buffer Zone: Diskusi Kelompok UX/RPL", tag: "buffer", badge: "badge-buffer", icon: "🧽", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "buffer", isDefault: true },
-      { id: "rab-9", start: "17:30", end: "18:30", title: "Mandi Sore & Aromaterapi Kos", tag: "kos", badge: "badge-kos", icon: "🚿", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "rab-10", start: "18:30", end: "19:30", title: "Makan Malam Santai", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "rab-11", start: "19:30", end: "20:30", title: "Sesi Keyboard Elektrik: Relaksasi Akord", tag: "hobi", badge: "badge-hobi", icon: "🎹", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", isDefault: true },
-      { id: "rab-12", start: "20:30", end: "21:45", title: "Cicil Tugas UX (Wireframe / Persona)", tag: "study", badge: "badge-study", icon: "💻", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", isDefault: true },
-      { id: "rab-13", start: "21:45", end: "22:30", title: "Leha-Leha Bebas & Hiburan Santai", tag: "leisure", badge: "badge-leisure", icon: "🛋️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
-      { id: "rab-14", start: "22:30", end: "06:30", title: "Tidur Pulas 8 Jam Penuh", tag: "sleep", badge: "badge-sleep", icon: "😴", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true }
+      { id: "rab-1", start: "05:00", end: "05:25", title: "Bangun Subuh, Rapi Kasur, Air Putih", tag: "kos", badge: "badge-kos", icon: "🌅", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "rab-2", start: "05:25", end: "05:45", title: "Mandi Segar & Cek Perlengkapan Lab TULT", tag: "kos", badge: "badge-kos", icon: "🚿", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "rab-3", start: "05:45", end: "06:00", title: "Sarapan Padat Energi & Bawa Pocket Snack", tag: "kos", badge: "badge-kos", icon: "🥪", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "Sarapan gizi tinggi & bawa pocket snack untuk ganjal perut saat kuliah maraton.", isDefault: true },
+      { id: "rab-4", start: "06:00", end: "06:30", title: "Berangkat ke TULT (LAB 0604 Lt 6) - Maks 06:00!", tag: "kos", badge: "badge-kos", icon: "🚶‍♀️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "TULT butuh jalan kaki 30–40m (atau 20m Beam). Maksimal jam 06:00 sudah jalan dari kos!", isDefault: true },
+      { id: "rab-5", start: "06:30", end: "09:30", title: "KULIAH 1: Praktikum PBO (CBK3CAB4)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Ruang: LAB 0604 (TULT Lt 6) • BS1IT-48-REG-03 (Kelas Asal) • Dosen: TRK", isDefault: true },
+      { id: "rab-6", start: "09:30", end: "12:30", title: "KULIAH 2: Rekayasa Perangkat Lunak (CBK3FAB3)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "🤝 KELAS SENDIRI (03)! Ruang: (A307A) KU1.03.13 (Cacuk Lt 3) • Dosen: YPR • Jalan bareng rombongan kelas 03 dari TULT ke Cacuk. Toleransi aman.", isDefault: true },
+      { id: "rab-7", start: "12:30", end: "15:30", title: "KULIAH 3: Pengalaman Pengguna (CBK3BAB3)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "⚠️ BEDA KELAS (05)! Ruang: IF4.01.10 (Gedung E Informatika Lt 1) • Dosen: NMR • Jarak Cacuk ke Gedung E dekat (3-5m), langsung masuk kelas 05, jangan telat!", isDefault: true },
+      { id: "rab-8", start: "15:30", end: "16:30", title: "Makan Sore Pemulihan / Late Lunch & Pulang Kos", tag: "kos", badge: "badge-kos", icon: "🍜", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "SEGERA MAKAN! 2 hari terberat minggu ini resmi tuntas. Makan sore enak bergizi & istirahat!", isDefault: true },
+      { id: "rab-9", start: "16:30", end: "17:30", title: "Buffer Zone: Diskusi Kelompok UX/RPL / Rehat", tag: "buffer", badge: "badge-buffer", icon: "🧽", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "buffer", isDefault: true },
+      { id: "rab-10", start: "17:30", end: "18:30", title: "Mandi Sore & Aromaterapi Kos", tag: "kos", badge: "badge-kos", icon: "🚿", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "rab-11", start: "18:30", end: "19:30", title: "Makan Malam Santai", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "rab-12", start: "19:30", end: "20:30", title: "Sesi Keyboard Elektrik: Relaksasi Akord", tag: "hobi", badge: "badge-hobi", icon: "🎹", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", isDefault: true },
+      { id: "rab-13", start: "20:30", end: "21:45", title: "Cicil Tugas UX (Wireframe / Persona)", tag: "study", badge: "badge-study", icon: "💻", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", isDefault: true },
+      { id: "rab-14", start: "21:45", end: "22:30", title: "Leha-Leha Bebas & Hiburan Santai", tag: "leisure", badge: "badge-leisure", icon: "🛋️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
+      { id: "rab-15", start: "22:30", end: "06:30", title: "Tidur Pulas 8 Jam Penuh (Kamis Santai!)", tag: "sleep", badge: "badge-sleep", icon: "😴", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true }
     ]
   },
   kamis: {
     title: "Kamis: The Relief & Deep Focus",
-    intensity: "Ringan Kuliah (Hanya 2 Jam)",
-    desc: "Kuliah Web Dev 08:30 - 10:30 saja. Sisa hari adalah tambang emas belajar & latihan hobi.",
+    intensity: "Ringan Kuliah (Hanya 2 Jam: 08:30 - 10:30)",
+    desc: "Berangkat 08:05 ke GKU Lt 5 (antre lift). Kuliah beres jam 10:30 pagi! Sisa hari leluasa belajar, hobi, & santai.",
     sleepTarget: "8.0 Jam",
     hobbyTarget: "90m (Jepang & Keyboard)",
     events: [
-      { id: "kam-1", start: "06:30", end: "07:00", title: "Bangun Pagi Santai & Beres Kamar Kos", tag: "kos", badge: "badge-kos", icon: "🌅", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "kam-2", start: "07:00", end: "07:30", title: "Jogging Pagi / Workout Ringan di Kos", tag: "kos", badge: "badge-kos", icon: "🏃‍♀️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "kam-3", start: "07:30", end: "08:15", title: "Mandi Segar & Sarapan Nikmat", tag: "kos", badge: "badge-kos", icon: "🍳", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "kam-4", start: "08:15", end: "08:30", title: "Menuju Kampus", tag: "kos", badge: "badge-kos", icon: "🛵", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "kam-5", start: "08:30", end: "10:30", title: "KULIAH: Pemrograman Web (CBK1DAB3)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true },
-      { id: "kam-6", start: "10:30", end: "11:30", title: "Nongkrong Santai di Kafe Kampus / Perpus", tag: "leisure", badge: "badge-leisure", icon: "☕", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
-      { id: "kam-7", start: "11:30", end: "13:00", title: "Makan Siang & Pulang ke Kos", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
-      { id: "kam-8", start: "13:00", end: "15:00", title: "Deep Work: Coding Tugas Besar Mandiri", tag: "study", badge: "badge-study", icon: "💻", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", isDefault: true },
+      { id: "kam-1", start: "06:30", end: "07:15", title: "Bangun Pagi Santai & Beres Kamar Kos", tag: "kos", badge: "badge-kos", icon: "🌅", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "kam-2", start: "07:15", end: "07:45", title: "Workout Ringan di Kos & Mandi Segar", tag: "kos", badge: "badge-kos", icon: "🏃‍♀️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "kam-3", start: "07:45", end: "08:05", title: "Sarapan Nikmat & Siapkan Laptop", tag: "kos", badge: "badge-kos", icon: "🍳", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "kam-4", start: "08:05", end: "08:30", title: "Berangkat ke GKU (KU3.05.15 Lt 5) - Maks 08:05!", tag: "kos", badge: "badge-kos", icon: "🚶‍♀️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "GKU Lt 5 butuh 25–30 menit jalan + antre lift jam sibuk pagi. Maksimal 08:05 berangkat dari kos!", isDefault: true },
+      { id: "kam-5", start: "08:30", end: "10:30", title: "KULIAH: Pemrograman Web Teori (CBK3DAB3)", tag: "kuliah", badge: "badge-kuliah", icon: "⚓", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Ruang: KU3.05.15 (GKU Lt 5) • BS1IT-48-REG-01 • Dosen: MTD", isDefault: true },
+      { id: "kam-6", start: "10:30", end: "12:00", title: "Nongkrong Santai di Kafe Kampus / Perpus / Pulang", tag: "leisure", badge: "badge-leisure", icon: "☕", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", detail: "Selesai jam 10:30 pagi! Kuliah satu minggu ini resmi BERES! Waktu bebas sepuasnya.", isDefault: true },
+      { id: "kam-7", start: "12:00", end: "13:30", title: "Makan Siang Santai di Luar / Kos", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "kam-8", start: "13:30", end: "15:00", title: "Deep Work: Coding Tugas Besar Mandiri", tag: "study", badge: "badge-study", icon: "💻", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", isDefault: true },
       { id: "kam-9", start: "15:00", end: "16:30", title: "Buku Latihan Bahasa Jepang (Sesi Panjang)", tag: "jepang", badge: "badge-jepang", icon: "🇯🇵", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", detail: "Tata bahasa, lembar soal latihan & kanji", isDefault: true },
       { id: "kam-10", start: "16:30", end: "18:00", title: "Buffer Zone: Slot Rapat Organisasi / Kampus", tag: "buffer", badge: "badge-buffer", icon: "🧽", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "buffer", isDefault: true },
       { id: "kam-11", start: "18:00", end: "19:30", title: "Mandi Sore & Makan Malam", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
@@ -105,6 +105,72 @@ const DEFAULT_SCHEDULE = {
       { id: "kam-15", start: "23:00", end: "07:00", title: "Tidur Lelap 8 Jam", tag: "sleep", badge: "badge-sleep", icon: "😴", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true }
     ]
   },
+  jumat: {
+    title: "Jumat: Hari Persiapan Sabat",
+    intensity: "Hari Bersih & Persiapan Sabat",
+    desc: "Bebas kuliah. Kos deep clean, laundry, dan selesaikan semua urusan sebelum buka Sabat pukul 18:00.",
+    sleepTarget: "8.0 Jam",
+    hobbyTarget: "90m (Coding & Jepang)",
+    events: [
+      { id: "jum-1", start: "07:00", end: "08:00", title: "Beres Kos: Sapu, Pel, Rapikan & Laundry", tag: "kos", badge: "badge-kos", icon: "🧹", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "jum-2", start: "08:00", end: "08:45", title: "Mandi Pagi Segar & Sarapan", tag: "kos", badge: "badge-kos", icon: "🍳", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "jum-3", start: "08:45", end: "11:45", title: "Proyek Portfolio: Coding Aplikasi Joan", tag: "study", badge: "badge-study", icon: "💻", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", isDefault: true },
+      { id: "jum-4", start: "11:45", end: "13:30", title: "Makan Siang & Istirahat Santai", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "jum-5", start: "13:30", end: "15:00", title: "Bahasa Jepang: Review & Latihan Buku", tag: "jepang", badge: "badge-jepang", icon: "🇯🇵", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", isDefault: true },
+      { id: "jum-6", start: "15:00", end: "17:00", title: "Persiapan Sabat: Setrika Baju Gereja & Tas", tag: "kos", badge: "badge-kos", icon: "👗", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "Alkitab, buku catatan, botol minum", isDefault: true },
+      { id: "jum-7", start: "17:00", end: "18:00", title: "Mandi Sore Awal Menyambut Sabat", tag: "kos", badge: "badge-kos", icon: "🚿", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "jum-8", start: "18:00", end: "19:30", title: "Buka Sabat & Ibadah Vespers di Kos", tag: "sabat", badge: "badge-sabat", icon: "🌅", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Lagu pujian, doa syukur & renungan tenang", isDefault: true },
+      { id: "jum-9", start: "19:30", end: "20:30", title: "Makan Malam Santai Malam Sabat", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "jum-10", start: "20:30", end: "22:00", title: "Waktu Renungan Tenang & Baca Buku", tag: "leisure", badge: "badge-leisure", icon: "📖", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
+      { id: "jum-11", start: "22:00", end: "22:30", title: "Persiapan Tidur & Setel Alarm 06:30", tag: "sleep", badge: "badge-sleep", icon: "🌙", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true },
+      { id: "jum-12", start: "22:30", end: "06:30", title: "Tidur Damai Malam Sabat", tag: "sleep", badge: "badge-sleep", icon: "😴", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true }
+    ]
+  },
+  sabtu: {
+    title: "Sabtu: Hari Sabat Kudus (GMAHK)",
+    intensity: "Ibadah Penuh & Fellowship (08:00 - 19:00)",
+    desc: "Perjalanan 1 jam ke gereja. Berangkat jam 08:00, ibadah & PA sampai 18:00, tiba di kos jam 19:00.",
+    sleepTarget: "8.5 Jam",
+    hobbyTarget: "Ibadah & Musik Sabat",
+    events: [
+      { id: "sab-1", start: "06:30", end: "07:00", title: "Bangun Pagi Sukacita, Rapi Kasur & Doa", tag: "kos", badge: "badge-kos", icon: "🌅", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "sab-2", start: "07:00", end: "07:30", title: "Mandi & Kenakan Busana Ibadah Terbaik", tag: "kos", badge: "badge-kos", icon: "👗", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "sab-3", start: "07:30", end: "07:55", title: "Sarapan Pagi Bergizi untuk Bahan Bakar Hari", tag: "kos", badge: "badge-kos", icon: "🍳", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "sab-4", start: "08:00", end: "09:00", title: "Perjalanan Menuju Gereja (1 Jam)", tag: "sabat", badge: "badge-sabat", icon: "🛵", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Berangkat tepat jam 08:00 dari kos", isDefault: true },
+      { id: "sab-5", start: "09:00", end: "12:00", title: "IBADAH SABAT 1: Sekolah Sabat & Khotbah Raya", tag: "sabat", badge: "badge-sabat", icon: "⛪", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Pelajaran Alkitab & Ibadah Utama", isDefault: true },
+      { id: "sab-6", start: "12:00", end: "14:00", title: "Fellowship & Makan Siang Sabat Bersama", tag: "sabat", badge: "badge-sabat", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "Potluck & obrolan hangat bersama jemaat/teman", isDefault: true },
+      { id: "sab-7", start: "14:00", end: "17:30", title: "IBADAH SABAT 2: Pemuda Advent (PA)", tag: "sabat", badge: "badge-sabat", icon: "⛪", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", detail: "Program kepemudaan, paduan suara, renungan firman", isDefault: true },
+      { id: "sab-8", start: "17:30", end: "18:00", title: "Tutup Sabat Petang Bersama Jemaat", tag: "sabat", badge: "badge-sabat", icon: "🌅", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true },
+      { id: "sab-9", start: "18:00", end: "19:00", title: "Perjalanan Pulang ke Kos (1 Jam)", tag: "sabat", badge: "badge-sabat", icon: "🛵", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true },
+      { id: "sab-10", start: "19:00", end: "19:30", title: "Tiba di Kos, Ganti Baju Kasual & Rileks", tag: "kos", badge: "badge-kos", icon: "🏠", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "sab-11", start: "19:30", end: "20:30", title: "Makan Malam Santai di Kos", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "sab-12", start: "20:30", end: "22:30", title: "Sabtu Malam Bebas Santai (Post-Sabbath Chill)", tag: "leisure", badge: "badge-leisure", icon: "🛋️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
+      { id: "sab-13", start: "22:30", end: "23:00", title: "Skincare, Sikat Gigi & Set Alarm 07:30", tag: "sleep", badge: "badge-sleep", icon: "🌙", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "sab-14", start: "23:00", end: "07:30", title: "Tidur Nyenyak Tanpa Beban Subuh", tag: "sleep", badge: "badge-sleep", icon: "😴", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true }
+    ]
+  },
+  minggu: {
+    title: "Minggu: Restock, Deep Work & Weekly Prep",
+    intensity: "Hari Kerja Mandiri & Belanja",
+    desc: "Waktu untuk belanja kebutuhan kos, deep coding tugas besar, latihan musik, dan cek materi Senin.",
+    sleepTarget: "7.5 Jam (Tidur 22:30)",
+    hobbyTarget: "90m (Keyboard & Jepang)",
+    events: [
+      { id: "min-1", start: "07:30", end: "08:30", title: "Bangun Santai & Sarapan Pagi", tag: "kos", badge: "badge-kos", icon: "☕", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "min-2", start: "08:30", end: "11:00", title: "Belanja Kebutuhan Kos & Ambil Laundry", tag: "kos", badge: "badge-kos", icon: "🛍️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", detail: "Stok galon, buah, camilan, perlengkapan mandi", isDefault: true },
+      { id: "min-3", start: "11:00", end: "12:30", title: "Deep Music Session: Keyboard Elektrik", tag: "hobi", badge: "badge-hobi", icon: "🎹", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", detail: "Bermain musik bebas tanpa buru-buru (90m)", isDefault: true },
+      { id: "min-4", start: "12:30", end: "13:30", title: "Makan Siang Enak di Luar / Kos", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "min-5", start: "13:30", end: "15:30", title: "Deep Focus: Coding Tugas Besar Kuliah", tag: "study", badge: "badge-study", icon: "💻", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", detail: "OOP, IoT, Web, atau Jaringan", isDefault: true },
+      { id: "min-6", start: "15:30", end: "17:00", title: "Bahasa Jepang: Buku Latihan & Pola Kalimat", tag: "jepang", badge: "badge-jepang", icon: "🇯🇵", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", isDefault: true },
+      { id: "min-7", start: "17:00", end: "18:30", title: "Buffer Zone / Jalan Sore & Mandi", tag: "buffer", badge: "badge-buffer", icon: "🧽", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "buffer", isDefault: true },
+      { id: "min-8", start: "18:30", end: "19:30", title: "Makan Malam Sehat", tag: "kos", badge: "badge-kos", icon: "🍲", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "anchor", isDefault: true },
+      { id: "min-9", start: "19:30", end: "21:00", title: "Zero-Anxiety Weekly Prep Kuliah", tag: "study", badge: "badge-study", icon: "📑", dnd: "dnd-focus", dndLabel: "🎯 Focus", type: "float", detail: "Cek silabus & slide Senin, rapikan tas kuliah", isDefault: true },
+      { id: "min-10", start: "21:00", end: "22:15", title: "Leha-Leha Santai & Digital Wind Down", tag: "leisure", badge: "badge-leisure", icon: "🛋️", dnd: "dnd-normal", dndLabel: "🔔 Normal", type: "float", isDefault: true },
+      { id: "min-11", start: "22:15", end: "22:30", title: "Skincare, Matikan Lampu, Alarm 06:00", tag: "sleep", badge: "badge-sleep", icon: "🌙", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true },
+      { id: "min-12", start: "22:30", end: "06:00", title: "Tidur Tepat Waktu untuk Senin Pagi", tag: "sleep", badge: "badge-sleep", icon: "😴", dnd: "dnd-total", dndLabel: "🔕 Total DND", type: "anchor", isDefault: true }
+    ]
+  }
+};
   jumat: {
     title: "Jumat: Hari Persiapan Sabat",
     intensity: "Hari Bersih & Persiapan Sabat",
@@ -184,18 +250,24 @@ let audioCtx = null;
 let lastNotifiedEventId = null;
 
 const dayKeys = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
+const CURRENT_APP_VERSION = 'v3.0_sem5_verified';
 
 function initData() {
-  const savedSchedule = localStorage.getItem('joan_schedule_data_v2');
-  if (savedSchedule) {
+  const savedVersion = localStorage.getItem('joan_app_version');
+  const savedSchedule = localStorage.getItem('joan_schedule_data_v3');
+
+  // Auto-upgrade if new version or schedule not found
+  if (savedVersion !== CURRENT_APP_VERSION || !savedSchedule) {
+    scheduleData = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+    saveSchedule();
+    localStorage.setItem('joan_app_version', CURRENT_APP_VERSION);
+  } else {
     try {
       scheduleData = JSON.parse(savedSchedule);
     } catch (e) {
       scheduleData = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+      saveSchedule();
     }
-  } else {
-    scheduleData = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
-    saveSchedule();
   }
 
   const savedHabits = localStorage.getItem('joan_habits_data');
@@ -227,7 +299,7 @@ function initData() {
 }
 
 function saveSchedule() {
-  localStorage.setItem('joan_schedule_data_v2', JSON.stringify(scheduleData));
+  localStorage.setItem('joan_schedule_data_v3', JSON.stringify(scheduleData));
 }
 
 function saveHabits() {
