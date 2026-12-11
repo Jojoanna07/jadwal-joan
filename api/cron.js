@@ -21,9 +21,12 @@ export default async function handler(req, res) {
   }
 
   const now = Date.now();
-  const [reminders, sent, acks, meta] = await Promise.all([
-    getJSON('reminders', []), getJSON('sent', {}), getJSON('acks', {}), getJSON('meta', {})
+  const [reminders, sent, acks, meta, cronSeen] = await Promise.all([
+    getJSON('reminders', []), getJSON('sent', {}), getJSON('acks', {}), getJSON('meta', {}), getJSON('cronSeen', 0)
   ]);
+  const before = JSON.stringify([sent, acks]);
+  // Tanda "cron hidup" untuk kartu kesiapan di aplikasi (ditulis paling sering tiap 10 menit, hemat kuota).
+  if (!cronSeen || now - cronSeen > 10 * 60 * 1000) await setJSON('cronSeen', now);
 
   const due = reminders.filter(r =>
     r.at <= now && r.at > now - LATE_LIMIT_MS && !sent[r.id] && !(r.wakeGroup && acks[r.wakeGroup])
@@ -53,7 +56,7 @@ export default async function handler(req, res) {
   // Bersihkan catatan lama (> 3 hari).
   for (const k of Object.keys(sent)) if (sent[k] < now - 3 * 86400000) delete sent[k];
   for (const k of Object.keys(acks)) if (acks[k] < now - 3 * 86400000) delete acks[k];
-  await Promise.all([setJSON('sent', sent), setJSON('acks', acks)]);
+  if (JSON.stringify([sent, acks]) !== before) await Promise.all([setJSON('sent', sent), setJSON('acks', acks)]);
 
   res.statusCode = 200;
   res.end(JSON.stringify({ ok: true, due: due.length, results }));

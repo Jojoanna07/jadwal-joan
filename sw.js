@@ -2,7 +2,7 @@
 // - Network-first untuk file aplikasi (update langsung sampai ke HP), cache sebagai cadangan offline.
 // - Menerima Web Push dari server (/api/cron) → notifikasi tetap muncul walau aplikasi ditutup.
 // - Tombol "✅ Aku sudah bangun" di notifikasi bangun.
-const CACHE_NAME = 'joan-schedule-v4.3';
+const CACHE_NAME = 'joan-schedule-v4.4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS_TO_CACHE = [
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/badge-96.png',
   'https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js'
 ];
 
@@ -64,7 +65,7 @@ self.addEventListener('push', (event) => {
   const options = {
     body: data.body || '',
     icon: './icons/icon-192.png',
-    badge: './icons/icon-192.png',
+    badge: './icons/badge-96.png',
     tag: data.tag || 'joan-push',
     renotify: true,
     requireInteraction: isWake || Boolean(data.critical),

@@ -168,10 +168,83 @@
     renderMonthCal();
   };
 
+  // Ketuk tanggal di kalender → jendela pratinjau (tampilan Hari Ini tidak berubah)
   window.openDayFromCal = function (key) {
-    selectViewDate(key);
+    let sheet = document.getElementById('day-peek');
+    if (!sheet) {
+      sheet = document.createElement('div');
+      sheet.id = 'day-peek';
+      sheet.className = 'sheet-backdrop';
+      sheet.setAttribute('role', 'dialog');
+      sheet.setAttribute('aria-modal', 'true');
+      sheet.onclick = e => { if (e.target === sheet) closeDayPeek(); };
+      document.body.appendChild(sheet);
+    }
+    const date = JoanEngine.parseDateKey(key);
+    const todayK = JoanEngine.dateKey(new Date());
+    const plan = getPlan(date);
+    const evs = plan.events;
+    const crit = evs.filter(e => e.critical);
+    const tasks = evs.filter(e => e.isTask);
+    const wake = evs.find(e => e.isWake);
+    const rel = key === todayK ? 'hari ini' : key === JoanEngine.dateKey(JoanEngine.addDays(new Date(), 1)) ? 'besok' : '';
+    const title = date.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+    const chips = [
+      `<span class="peek-chip">📋 ${evs.length} kegiatan</span>`,
+      wake ? `<span class="peek-chip">⏰ bangun ${wake.start}</span>` : '',
+      crit.length ? `<span class="peek-chip peek-hot">🚨 ${crit.length} kelas kritis</span>` : '',
+      tasks.length ? `<span class="peek-chip peek-task">💰 ${tasks.length} tugas bendahara</span>` : '',
+      date.getDay() === 6 ? '<span class="peek-chip peek-sab">⛪ Sabat</span>' : '',
+      wakeCheckins && wakeCheckins[key] ? '<span class="peek-chip">⭐ bangun tepat waktu</span>' : ''
+    ].join('');
+    const rows = evs.map(e => `
+      <li class="peek-row tl-tag-${e.tag || 'agenda'} ${isEventDone(key, e.id) ? 'is-done' : ''}">
+        <span class="peek-time">${e.start}</span>
+        <span class="peek-ic">${e.icon || '📌'}</span>
+        <span class="peek-t">${esc(e.title)}${e.critical ? ' <b class="peek-crit">kritis</b>' : ''}${e.adjust ? ' <b class="peek-moved">digeser</b>' : ''}</span>
+      </li>`).join('');
+    const note = notes[key] ? `<div class="peek-note">📝 ${esc(notes[key])}</div>` : '';
+    sheet.innerHTML = `<div class="sheet peek-sheet">
+      <div class="sheet-handle"></div>
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="sheet-title" style="margin-bottom:.1rem">${title}</div>
+          ${rel ? `<div class="peek-rel">${rel}</div>` : ''}
+        </div>
+        <button class="peek-x" onclick="closeDayPeek()" aria-label="Tutup">✕</button>
+      </div>
+      <div class="peek-chips">${chips}</div>
+      ${note}
+      <ul class="peek-list">${rows || '<li class="peek-empty">Belum ada kegiatan 🌿</li>'}</ul>
+      <div class="peek-actions">
+        <button class="tl-act" onclick="closeDayPeek(); openFullDay('${key}')">📖 Lihat detail lengkap</button>
+        <button class="tl-act" onclick="closeDayPeek(); addOnDate('${key}')">＋ Agenda di tanggal ini</button>
+      </div>
+    </div>`;
+    document.body.classList.add('peek-open');
+    requestAnimationFrame(() => sheet.classList.add('open'));
+  };
+
+  window.closeDayPeek = function () {
+    const sheet = document.getElementById('day-peek');
+    if (sheet) sheet.classList.remove('open');
+    document.body.classList.remove('peek-open');
+  };
+
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDayPeek(); });
+
+  window.openFullDay = function (key) {
     switchView('today');
+    selectViewDate(key);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  window.addOnDate = function (key) {
+    const rep = document.getElementById('add-repeat');
+    if (rep) rep.value = 'once';
+    const d = document.getElementById('add-date');
+    if (d) d.value = key;
+    openAddCustomModal();
   };
 
   function renderMonthCal() {
@@ -223,6 +296,14 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    // Balik ke tab Hari Ini dari tab lain → selalu tampil hari ini lagi (nggak perlu balikin manual)
+    const origSwitch = window.switchView;
+    if (typeof origSwitch === 'function') {
+      window.switchView = function (name) {
+        if (name === 'today' && typeof currentView !== 'undefined' && currentView !== 'today' && typeof viewDate !== 'undefined') viewDate = null;
+        return origSwitch.apply(this, arguments);
+      };
+    }
     wrap('renderTodayView', renderStickies);
     wrap('renderHabits', decorateHabits);
     wrap('renderWeeklyView', renderMonthCal);

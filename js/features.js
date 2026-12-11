@@ -295,6 +295,7 @@ async function renderPushSettings() {
           <p class="text-xs text-slate-500 dark:text-slate-400">Status: ${isPushActive() ? '<strong class="text-emerald-600">✅ Push aktif</strong>' : '<strong class="text-rose-600">Belum aktif</strong>'} • Izin browser: ${perm} • ${standalone ? 'Terpasang di Layar Utama ✅' : 'Belum dibuka dari Layar Utama'}</p>
         </div>
       </div>
+      <div id="notif-ready"></div>
       ${meta ? `<p class="text-[11px] text-slate-500">Terakhir sinkron: ${new Date(meta.syncedAt).toLocaleString('id-ID')} • ${meta.count} pengingat tersimpan sampai ${meta.horizon ? new Date(meta.horizon).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' }) : '-'}. Buka aplikasi minimal seminggu sekali supaya terus terisi.</p>` : ''}
       <div class="flex flex-col sm:flex-row gap-2">
         <input id="push-pin" type="password" inputmode="numeric" placeholder="PIN (PUSH_PIN di Vercel)" value="${escapeHTML(cfg.pin || '')}" class="flex-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
@@ -322,6 +323,93 @@ async function renderPushSettings() {
         </ul>
       </details>
     </div>`;
+  renderNotifReady();
+}
+
+// ---------- Cek kesiapan notifikasi (langkah demi langkah) ----------
+function randomSecret(n) {
+  const arr = new Uint8Array(n);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+}
+
+function copyText(t, label) {
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+    .then(() => showToast(`📋 ${label || 'Teks'} disalin`))
+    .catch(() => window.prompt('Salin manual:', t));
+}
+
+async function renderNotifReady() {
+  const host = $('notif-ready');
+  if (!host) return;
+  let st = null;
+  try { st = await fetch('/api/push', { cache: 'no-store' }).then(r => r.ok ? r.json() : null); } catch (e) { st = null; }
+  const origin = location.origin;
+  const miss = (st && st.missing) || {};
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const cronOk = Boolean(st && st.cronSeenAt && Date.now() - st.cronSeenAt < 15 * 60 * 1000);
+  const known = Boolean(st);
+  const steps = [
+    {
+      ok: known && !miss.redis, t: 'Server: database kecil (Upstash, gratis)',
+      s: 'Di laptop buka <b>vercel.com</b> → project <b>jadwal-joan</b> → tab <b>Storage</b> → <b>Create Database</b> / Marketplace → pilih <b>Upstash for Redis</b> → paket <b>Free</b> → <b>Connect</b> ke project jadwal-joan.'
+    },
+    {
+      ok: known && !miss.vapid, t: 'Server: kunci pengirim notif (VAPID)',
+      s: `Ketuk <button class="tl-act" onclick="window.open('${origin}/api/push?action=genkeys','_blank')">🔑 Buat kunci</button> → di Vercel → <b>Settings</b> → <b>Environment Variables</b>, tambahkan <code>VAPID_PUBLIC_KEY</code> = publicKey dan <code>VAPID_PRIVATE_KEY</code> = privateKey. Private key jangan dibagikan ke siapa pun.`
+    },
+    {
+      ok: known && !miss.pin && !miss.cronSecret, t: 'Server: PIN & kata rahasia cron',
+      s: `Tambahkan juga <code>PUSH_PIN</code> = angka bebas (misal 6 digit, ingat ya) dan <code>CRON_SECRET</code> = teks acak <button class="tl-act" onclick="copyText(randomSecret(32),'CRON_SECRET acak')">🎲 Salin teks acak</button>. Lalu <b>Deployments</b> → titik tiga → <b>Redeploy</b>.`
+    },
+    {
+      ok: cronOk, t: 'Server: pemicu tiap menit (cron-job.org, gratis)',
+      s: `Daftar di <b>cron-job.org</b> → <b>Create cronjob</b> → URL: <code>${origin}/api/cron?key=ISI_CRON_SECRET</code> → jadwal <b>Every 1 minute</b> → Save. Centang ini muncul sendiri ±1 menit setelah cron jalan.`
+    },
+    {
+      ok: standalone, t: 'HP: pasang sebagai aplikasi',
+      s: 'Buka situs ini di <b>Chrome</b> → menu ⋮ → <b>Instal aplikasi</b> (bukan cuma "Tambahkan ke layar utama"), lalu buka dari ikon barunya. Di Xiaomi/Redmi, kalau ikonnya nggak muncul: Setelan → Aplikasi → Chrome → Izin lainnya → izinkan <b>Pintasan layar utama</b>. Ikon lama boleh dihapus dulu supaya logonya ganti.'
+    },
+    {
+      ok: perm === 'granted', t: 'HP: izinkan notifikasi',
+      s: perm === 'denied'
+        ? 'Izin sedang <b>diblokir</b>. Tahan ikon aplikasi → Info aplikasi → Notifikasi → aktifkan.'
+        : '<button class="tl-act" onclick="Notification.requestPermission().then(renderPushSettings)">🔔 Minta izin</button>'
+    },
+    {
+      ok: isPushActive(), t: 'HP: daftarkan HP ini',
+      s: 'Isi PIN (yang sama dengan <code>PUSH_PIN</code>) di kotak bawah → <b>Aktifkan push di HP ini</b>.'
+    },
+    {
+      ok: false, t: 'Tes!', test: true,
+      s: 'Tekan <b>Kirim tes dari server</b>, lalu langsung tutup aplikasinya. Kalau notif "Jadwal Joan" dengan logo pink muncul, berarti beres 🎉'
+    }
+  ];
+  const firstTodo = steps.findIndex(x => !x.ok);
+  host.innerHTML = `
+    <div class="ready-head flex items-center justify-between mb-2">
+      <span class="hand-title" style="font-size:1.2rem">Cek kesiapan notifikasi</span>
+      <button class="tl-act" onclick="renderNotifReady()">↻ cek ulang</button>
+    </div>
+    ${known ? '' : '<p class="text-[11px] text-rose-600 mb-2">Server belum bisa dicek dari sini (offline atau dibuka dari file lokal).</p>'}
+    <ol class="ready-list">${steps.map((x, i) => `
+      <li class="ready-step ${x.ok ? 'ok' : i === firstTodo ? 'todo' : ''}">
+        <span class="ready-dot">${x.ok ? '✓' : i + 1}</span>
+        <div><div class="ready-t">${x.t}${i === firstTodo ? ' <span class="tl-pill tl-pill-hot">langkah berikutnya</span>' : ''}</div>
+        ${x.ok ? '' : `<div class="ready-s">${x.s}</div>`}</div>
+      </li>`).join('')}
+    </ol>
+    <details class="info-fold mt-3">
+      <summary>🔊 Kenapa notif nggak bunyi / "ngumpet"?</summary>
+      <div class="ready-s mt-2 space-y-1.5">
+        <p><b>Bunyi "ting" saat aplikasi terbuka</b> itu suara dari dalam aplikasi, jadi ikut volume <b>Media</b>. Bisa dimatikan lewat tombol 🔔 di pojok atas.</p>
+        <p><b>Notif sistem</b> (yang muncul di bar atas) ikut volume <b>Ringtone/Notifikasi</b>, sama kayak WhatsApp. Jadi kalau HP lagi <b>Senyap</b> atau <b>Jangan Ganggu (DND)</b> nyala, notifnya tetap masuk tapi <b>tanpa suara</b>. Ini aturan HP, aplikasi web mana pun nggak bisa nembus.</p>
+        <p><b>Yang bisa bunyi walau HP senyap/DND cuma Alarm</b> (aplikasi Jam). Makanya buat bangun pagi & kelas kritis, pasang alarm di Jam sesuai jam di kartu Mode Bangun. Notif dari sini jadi lapisan kedua.</p>
+        <p><b>Biar notif nggak "ngumpet"</b> (Xiaomi/Redmi): Setelan → Aplikasi → Kelola aplikasi → <b>Jadwal Joan</b> (atau Chrome kalau belum terpasang) → Notifikasi → nyalakan <b>Notifikasi mengambang</b>, <b>Layar kunci</b>, dan <b>Suara</b>. Lalu di Baterai pilih <b>Tanpa batasan</b>.</p>
+        <p><b>Jadwal DND kamu</b> (Setelan → Suara & getaran → Jangan Ganggu → Jadwal): pastikan selesainya <b>sebelum</b> jam bangun, biar notif pagi bisa bunyi.</p>
+      </div>
+    </details>`;
 }
 
 // =====================================================================
