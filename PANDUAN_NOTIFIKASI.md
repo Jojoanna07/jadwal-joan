@@ -4,6 +4,8 @@ Tanpa setup ini, notifikasi cuma muncul **selama aplikasi terbuka**. Setelah set
 mengirim pengingat ke HP **walau aplikasi ditutup** (bangun pagi, 15/30 menit sebelum kuliah,
 berangkat, tugas bendahara, peringatan malam kelas kritis).
 
+> 💡 Paling gampang: buka aplikasi → **Pengaturan** → kartu **Cek kesiapan notifikasi**. Di situ kelihatan langkah mana yang sudah ✓ dan mana yang berikutnya, lengkap dengan tombol buat kunci & teks acak.
+
 ## 1. Database kecil (Upstash Redis, gratis)
 1. Buka dashboard Vercel → project **jadwal-joan** → tab **Storage** → **Create Database** → pilih **Upstash (Redis)** → paket gratis → Connect ke project ini.
 2. Vercel otomatis menambahkan env `KV_REST_API_URL` dan `KV_REST_API_TOKEN`. (Kalau bikin manual di upstash.com, isi `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`.)

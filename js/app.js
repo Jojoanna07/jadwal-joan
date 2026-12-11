@@ -401,7 +401,7 @@ function testNotification() {
         reg.showNotification(title, {
           body: body,
           icon: './icons/icon-192.png',
-          badge: './icons/icon-192.png',
+          badge: './icons/badge-96.png',
           tag: 'joan-test-notif',
           renotify: true,
           requireInteraction: true,
@@ -440,7 +440,7 @@ function notifyReminder(r) {
   const opts = {
     body: r.body,
     icon: './icons/icon-192.png',
-    badge: './icons/icon-192.png',
+    badge: './icons/badge-96.png',
     tag: r.tag || r.id,
     renotify: true,
     requireInteraction: !!r.wakeGroup,

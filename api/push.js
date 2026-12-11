@@ -45,8 +45,13 @@ export default async function handler(req, res) {
       if (vapidConfigured()) return json(res, 403, { error: 'VAPID sudah dikonfigurasi.' });
       return json(res, 200, { ...generateKeys(), note: 'Salin ke Environment Variables di Vercel: VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY, lalu Redeploy.' });
     }
+    let cronSeenAt = null;
+    if (storeConfigured()) {
+      try { cronSeenAt = (await getJSON('cronSeen', 0)) || null; } catch (e) { cronSeenAt = null; }
+    }
     return json(res, 200, {
       configured,
+      cronSeenAt,
       missing: {
         redis: !storeConfigured(),
         vapid: !vapidConfigured(),
