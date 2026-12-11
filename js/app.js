@@ -182,75 +182,107 @@ let soundEnabled = true;
 let notificationsEnabled = false;
 let masterUnlock = false; // Safety lock for default schedules
 let audioCtx = null;
-let lastNotifiedEventId = null;
+let localReminders = null; // daftar pengingat 3 hari (dibangun ulang tiap jadwal berubah)
+let planVersion = 0;
+let lastRenderedDate = null;
 
 const dayKeys = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
-const CURRENT_APP_VERSION = 'v3.2_sem5_verified';
+const CURRENT_APP_VERSION = 'v4.0_fleksibel';
+
+// Data tambahan v4 (semua disimpan terpisah supaya data lama Joan tidak pernah tertimpa)
+let datedEvents = {};   // { 'YYYY-MM-DD': [event] } → agenda sekali jalan (rapat dadakan, waktu pribadi, ajakan)
+let hiddenOnDate = {};  // { 'YYYY-MM-DD': [eventId] } → kegiatan template yang dilewati hanya di tanggal itu
+let tasksData = [];     // tugas berulang bendahara
+let taskDone = {};      // { 'taskId@YYYY-MM-DD': ts }
+let wakeCheckins = {};  // { 'YYYY-MM-DD': ts }
+let appSettings = { everyActivity: true, nightBeforeAt: '21:00', wakeRepeatEvery: 3, wakeRepeatFor: 30 };
+
+function readJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
 
 function initData() {
-  const savedVersion = localStorage.getItem('joan_app_version');
-  const savedSchedule = localStorage.getItem('joan_schedule_data_v3');
+  const savedSchedule = readJSON('joan_schedule_data_v3', null);
 
-  // Auto-upgrade if new version or schedule not found
-  if (savedVersion !== CURRENT_APP_VERSION || !savedSchedule) {
+  if (!savedSchedule || !savedSchedule.senin) {
     scheduleData = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
-    saveSchedule();
-    localStorage.setItem('joan_app_version', CURRENT_APP_VERSION);
   } else {
-    try {
-      scheduleData = JSON.parse(savedSchedule);
-    } catch (e) {
-      scheduleData = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
-      saveSchedule();
-    }
+    // PENTING: data Joan dipertahankan apa adanya (dulu tiap ganti versi semua agenda ter-reset).
+    scheduleData = savedSchedule;
   }
-
-  const savedHabits = localStorage.getItem('joan_habits_data');
-  if (savedHabits) {
-    try {
-      habitsData = JSON.parse(savedHabits);
-    } catch (e) {
-      habitsData = {};
-    }
-  } else {
-    habitsData = {};
+  // Lengkapi field baru (kind / critical / isWake) tanpa mengubah isi kegiatan.
+  for (const d of Object.keys(scheduleData)) {
+    scheduleData[d].events = (scheduleData[d].events || []).map(ev => JoanEngine.annotateEvent(ev));
   }
+  saveSchedule();
+  localStorage.setItem('joan_app_version', CURRENT_APP_VERSION);
 
-  const savedQuizzes = localStorage.getItem('joan_quizzes_data');
-  if (savedQuizzes) {
-    try {
-      quizzesData = JSON.parse(savedQuizzes);
-    } catch (e) {
-      quizzesData = [];
-    }
-  } else {
-    quizzesData = [];
+  habitsData = readJSON('joan_habits_data', {});
+  quizzesData = readJSON('joan_quizzes_data', []);
+  datedEvents = readJSON('joan_dated_events', {});
+  hiddenOnDate = readJSON('joan_hidden_on_date', {});
+  tasksData = readJSON('joan_tasks', []);
+  taskDone = readJSON('joan_task_done', {});
+  wakeCheckins = readJSON('joan_wake_checkins', {});
+  appSettings = Object.assign(appSettings, readJSON('joan_settings', {}));
+  pruneOldDated();
+}
+
+/** Buang agenda bertanggal yang sudah lewat > 14 hari supaya penyimpanan tetap ringan. */
+function pruneOldDated() {
+  const cutoff = JoanEngine.dateKey(JoanEngine.addDays(new Date(), -14));
+  for (const k of Object.keys(datedEvents)) if (k < cutoff) delete datedEvents[k];
+  for (const k of Object.keys(hiddenOnDate)) if (k < cutoff) delete hiddenOnDate[k];
+  saveExtras();
+}
+
+function saveExtras() {
+  localStorage.setItem('joan_dated_events', JSON.stringify(datedEvents));
+  localStorage.setItem('joan_hidden_on_date', JSON.stringify(hiddenOnDate));
+  localStorage.setItem('joan_tasks', JSON.stringify(tasksData));
+  localStorage.setItem('joan_task_done', JSON.stringify(taskDone));
+  localStorage.setItem('joan_wake_checkins', JSON.stringify(wakeCheckins));
+  localStorage.setItem('joan_settings', JSON.stringify(appSettings));
+  onScheduleChanged();
+}
+
+function getState() {
+  return { scheduleData, datedEvents, hiddenOnDate, tasks: tasksData };
+}
+
+function getPlan(date) {
+  return JoanEngine.buildDayPlan(date || new Date(), getState());
+}
+
+/** Dipanggil tiap kali jadwal berubah: bangun ulang pengingat & sinkron ke server push (kalau aktif). */
+let _syncTimer = null;
+function onScheduleChanged() {
+  localReminders = null;
+  planVersion++;
+  if (typeof schedulePushSync === 'function') {
+    clearTimeout(_syncTimer);
+    _syncTimer = setTimeout(() => schedulePushSync(), 1500);
   }
+}
 
-  // Apply active quizzes to schedule
-  if (quizzesData.length > 0) {
-    applyQuizzesToSchedule();
+/** Ambil daftar event berdasarkan kunci hari ('senin') atau tanggal ('2026-12-14'). */
+function getEventList(key) {
+  if (scheduleData[key]) return scheduleData[key].events;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+    if (!datedEvents[key]) datedEvents[key] = [];
+    return datedEvents[key];
   }
-
-  // Set default day to today
-  const todayIdx = new Date().getDay();
-  currentDay = dayKeys[todayIdx];
-
-  // Check notification permission
-  if ("Notification" in window) {
-    notificationsEnabled = (Notification.permission === "granted");
-  }
-
-  // Register Service Worker for PWA
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(err => {
-      console.log('SW registration note:', err);
-    });
-  }
+  return null;
 }
 
 function saveSchedule() {
   localStorage.setItem('joan_schedule_data_v3', JSON.stringify(scheduleData));
+  if (typeof onScheduleChanged === 'function' && scheduleData && scheduleData.senin) onScheduleChanged();
 }
 
 function saveHabits() {
@@ -398,96 +430,238 @@ function showDNDBanner(title, msg) {
   }, 8000);
 }
 
-function notifyActivityChange(ev) {
+/** Tampilkan satu pengingat: banner di layar + notifikasi sistem (kalau push server belum aktif). */
+function notifyReminder(r) {
   playChime();
-
-  const title = `[${ev.dndLabel}] Saatnya: ${ev.title}`;
-  const body = `Pukul ${ev.start} - ${ev.end}. Harap sesuaikan mode HP ke: ${ev.dndLabel}!`;
-
-  // System Notification via Service Worker (Persistent on Android)
-  if (Notification.permission === "granted") {
-    try {
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.ready.then(reg => {
-          reg.showNotification(title, {
-            body: body,
-            icon: './icons/icon-192.png',
-            badge: './icons/icon-192.png',
-            tag: 'joan-activity',
-            renotify: true,
-            requireInteraction: true,
-            vibrate: [200, 100, 200]
-          });
-        }).catch(() => {
-          new Notification(title, { body: body, icon: './icons/icon-192.png' });
-        });
-      } else {
-        new Notification(title, { body: body, icon: './icons/icon-192.png' });
-      }
-    } catch (e) {
-      console.log('Notification error', e);
-    }
+  if (r.wakeGroup) startWakeAlarmSound();
+  showDNDBanner(r.title, r.body);
+  const pushActive = typeof isPushActive === 'function' && isPushActive();
+  if (pushActive || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const opts = {
+    body: r.body,
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    tag: r.tag || r.id,
+    renotify: true,
+    requireInteraction: !!r.wakeGroup,
+    vibrate: r.wakeGroup ? [500, 200, 500, 200, 500] : [200, 100, 200],
+    data: { url: r.wakeGroup ? `./?wake=${r.wakeGroup}` : './', wakeGroup: r.wakeGroup || null },
+    actions: r.wakeGroup ? [{ action: 'awake', title: '✅ Aku sudah bangun' }] : []
+  };
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.ready.then(reg => reg.showNotification(r.title, opts)).catch(() => {
+      try { new Notification(r.title, opts); } catch (e) { /* abaikan */ }
+    });
+  } else {
+    try { new Notification(r.title, opts); } catch (e) { /* abaikan */ }
   }
-
-  // In-App Toast Banner
-  showDNDBanner(title, body);
 }
 
 // --- RENDER VIEWS ---
 
 // 1. TODAY VIEW
+const KIND_BADGE = {
+  fixed: '<span class="badge-kind-fixed px-2 py-0.5 rounded-md text-[10px] font-bold" title="Tidak digeser otomatis">⚓ TETAP</span>',
+  protected: '<span class="badge-kind-protected px-2 py-0.5 rounded-md text-[10px] font-bold" title="Boleh digeser, tapi tidak akan dihapus">🛡️ DIJAGA</span>',
+  flexible: '<span class="badge-kind-flex px-2 py-0.5 rounded-md text-[10px] font-bold" title="Otomatis digeser/dipendekkan kalau bentrok">↔️ FLEKSIBEL</span>',
+  optional: '<span class="badge-kind-opt px-2 py-0.5 rounded-md text-[10px] font-bold" title="Boleh dilewati kalau tidak muat">🍃 OPSIONAL</span>'
+};
+
+function escapeHTML(str) {
+  return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** Kunci penyimpanan event: hari template ('senin') atau tanggal ('2026-12-14'). */
+function eventStoreKey(ev, plan) {
+  if (ev.isTask) return null;
+  if ((datedEvents[plan.date] || []).some(e => e.id === ev.id)) return plan.date;
+  return plan.weekday;
+}
+
+const TAG_LABEL = { kuliah: 'Kuliah', kos: 'Kos', study: 'Belajar', hobi: 'Hobi', jepang: 'Jepang', leisure: 'Santai', buffer: 'Buffer', sleep: 'Tidur', sabat: 'Sabat', rapat: 'Rapat', metime: 'Pribadi', bendahara: 'Bendahara', sosial: 'Teman', agenda: 'Agenda' };
+const KIND_SHORT = { fixed: '⚓ tetap', protected: '🛡️ dijaga', flexible: '↔️ fleksibel', optional: '🍃 opsional' };
+
+function durText(ev) {
+  const s = JoanEngine.toMin(ev.start);
+  let e = JoanEngine.toMin(ev.end);
+  if (e <= s) e += 1440;
+  const d = e - s;
+  return d >= 60 ? `${Math.floor(d / 60)}j${d % 60 ? ' ' + (d % 60) + 'm' : ''}` : `${d}m`;
+}
+
+/** Satu item timeline: jam • titik ikon di garis • gelembung kegiatan (ketuk untuk detail). */
+function renderEventCard(ev, plan, isNow, isPast) {
+  const key = eventStoreKey(ev, plan);
+  const isTemplate = key === plan.weekday;
+  const isLocked = isTemplate && ev.isDefault && !masterUnlock;
+  const doneKey = ev.isTask ? `${ev.taskId}@${plan.date}` : null;
+  const isDone = doneKey ? taskDone[doneKey] : (typeof isEventDone === 'function' && isEventDone(plan.date, ev.id));
+  const canCheck = plan.date <= JoanEngine.dateKey(new Date());
+  const s = JoanEngine.toMin(ev.start);
+  let e = JoanEngine.toMin(ev.end);
+  if (e <= s) e += 1440;
+  const minH = Math.round(Math.min(150, Math.max(64, (e - s) * 1.05)));
+  const tag = ev.tag || 'agenda';
+  const uid = `tl-${plan.date}-${ev.id}`.replace(/[^a-zA-Z0-9-]/g, '');
+
+  const pills = [
+    ev.critical ? '<span class="tl-pill tl-pill-hot">🚨 kritis</span>' : '',
+    ev.adjust === 'moved' ? `<span class="tl-pill tl-pill-warn">🔀 digeser dari ${ev.origStart}</span>` : '',
+    ev.adjust === 'shortened' ? `<span class="tl-pill tl-pill-warn">✂️ dipendekkan</span>` : '',
+    ev.isQuizPrep ? '<span class="tl-pill tl-pill-hot">🔥 persiapan kuis</span>' : '',
+    ev.personal ? '<span class="tl-pill tl-pill-me">🔋 waktu pribadi</span>' : '',
+    !isTemplate && !ev.isTask ? '<span class="tl-pill">📌 khusus hari ini</span>' : ''
+  ].join('');
+
+  let actions = '';
+  if (!ev.isTask) {
+    actions += `<button onclick="event.stopPropagation(); handleEventClick('${key}', '${ev.id}')" class="tl-act">${isLocked ? '🔒 Info' : '✏️ Edit'}</button>`;
+    if (isTemplate && ev.kind !== 'fixed') {
+      actions += `<button onclick="event.stopPropagation(); skipTemplateEventOn('${plan.date}','${ev.id}')" class="tl-act">⏭️ Lewati hari ini</button>`;
+    }
+  }
+
+  return `
+    <div class="tl-item tl-tag-${tag} ${isNow ? 'is-now' : ''} ${isPast && !isNow ? 'is-past' : ''} ${isDone ? 'is-done' : ''}">
+      <div class="tl-time"><b>${ev.start}</b><span>${ev.end}</span></div>
+      <div class="tl-rail"><span class="tl-dot">${ev.icon || '📌'}</span></div>
+      <div class="tl-body" style="min-height:${minH}px" onclick="document.getElementById('${uid}').classList.toggle('open')">
+        <div class="flex items-start gap-2">
+          <div class="flex-1 min-w-0">
+            ${isNow ? '<div class="tl-now">● sekarang</div>' : ''}
+            <div class="tl-title">${escapeHTML(ev.title)}</div>
+            <div class="tl-meta">${TAG_LABEL[tag] || escapeHTML(tag)} · ${durText(ev)} · ${KIND_SHORT[ev.kind] || ''}</div>
+          </div>
+          ${ev.isTask
+            ? `<button onclick="event.stopPropagation(); toggleTaskDone('${ev.taskId}','${plan.date}')" class="tl-check ${isDone ? 'on' : ''}" title="Tandai selesai" aria-pressed="${!!isDone}">${isDone ? '✓' : ''}</button>`
+            : (canCheck ? `<button onclick="event.stopPropagation(); toggleEventDone('${plan.date}','${ev.id}')" class="tl-check ${isDone ? 'on' : ''}" title="Tandai selesai" aria-pressed="${!!isDone}">${isDone ? '✓' : ''}</button>` : '')}
+        </div>
+        ${pills ? `<div class="tl-pills">${pills}</div>` : ''}
+        <div id="${uid}" class="tl-more">
+          ${ev.detail ? `<p>${escapeHTML(ev.detail)}</p>` : ''}
+          <div class="tl-pills"><span class="tl-pill">${ev.dndLabel || '🔔 Normal'}</span></div>
+          ${actions ? `<div class="flex flex-wrap gap-1.5 mt-2">${actions}</div>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderGap(minutes, fromMin) {
+  if (minutes < 15) return '';
+  return `<div class="tl-gap"><span>✨ ${minutes >= 60 ? Math.floor(minutes / 60) + 'j ' + (minutes % 60 ? (minutes % 60) + 'm ' : '') : minutes + 'm '}kosong · ${JoanEngine.toHHMM(fromMin)}</span></div>`;
+}
+
+function renderTimeline(plan, nowMin) {
+  let html = '';
+  let prevEnd = null;
+  for (const ev of plan.events) {
+    const s = JoanEngine.toMin(ev.start);
+    let e = JoanEngine.toMin(ev.end);
+    if (e <= s) e += 1440;
+    if (prevEnd !== null && s > prevEnd) html += renderGap(s - prevEnd, prevEnd);
+    const isNow = nowMin !== null && nowMin >= s && nowMin < e;
+    const isPast = nowMin !== null && e <= nowMin;
+    html += renderEventCard(ev, plan, isNow, isPast);
+    prevEnd = Math.max(prevEnd || 0, e);
+  }
+  return html;
+}
+
+function renderPlanNotes(plan) {
+  let html = '';
+  if (plan.conflicts.length) {
+    html += `<div class="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 space-y-1">
+      <strong>⚠️ Bentrok antar kegiatan TETAP (harus kamu putuskan):</strong>
+      ${plan.conflicts.map(c => `<div>• ${escapeHTML(c.a.title)} (${c.a.start}–${c.a.end}) ✕ ${escapeHTML(c.b.title)} (${c.b.start}–${c.b.end})</div>`).join('')}
+      <div class="text-[11px] opacity-80">Tips: pilih salah satu, lalu hapus/ubah yang lain. Kalau salah satunya kuliah kritis, kuliah menang.</div>
+    </div>`;
+  }
+  const moved = plan.changes.filter(c => c.type !== 'skipped');
+  if (moved.length || plan.skipped.length) {
+    html += `<div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-300/60 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+      <strong>🔀 Jadwal disesuaikan otomatis hari ini:</strong>
+      ${moved.map(c => `<div>• ${escapeHTML(c.ev.title)}: ${JoanEngine.toHHMM(c.from[0])}–${JoanEngine.toHHMM(c.from[1])} → <strong>${JoanEngine.toHHMM(c.to[0])}–${JoanEngine.toHHMM(c.to[1])}</strong>${c.type === 'shortened' ? ' (dipendekkan)' : ''}</div>`).join('')}
+      ${plan.skipped.map(ev => `<div>• <span class="line-through">${escapeHTML(ev.title)}</span> dilewati hari ini (tidak ada slot)</div>`).join('')}
+    </div>`;
+  }
+  return html;
+}
+
+// 1. TODAY VIEW
+// 1. TODAY VIEW — strip hari + timeline. `viewDate` = hari yang sedang dilihat (default hari ini).
+let viewDate = null;
+
+function selectViewDate(key) {
+  viewDate = key === JoanEngine.dateKey(new Date()) ? null : key;
+  renderTodayView();
+}
+
+function renderDayStrip(now, selKey) {
+  const el = document.getElementById('day-strip');
+  if (!el) return;
+  const todayK = JoanEngine.dateKey(now);
+  const short = { minggu: 'Min', senin: 'Sen', selasa: 'Sel', rabu: 'Rab', kamis: 'Kam', jumat: 'Jum', sabtu: 'Sab' };
+  let html = '';
+  for (let i = -1; i < 8; i++) {
+    const d = JoanEngine.addDays(now, i);
+    const k = JoanEngine.dateKey(d);
+    const wk = JoanEngine.weekdayKey(d);
+    const p = getPlan(d);
+    const dots = (p.events.some(e => e.critical) ? '<i class="hot"></i>' : '') +
+      ((datedEvents[k] || []).length ? '<i></i>' : '') + (wk === 'sabtu' ? '<i class="sab"></i>' : '');
+    html += `<button class="day-pill ${k === selKey ? 'sel' : ''} ${k === todayK ? 'today' : ''}" onclick="selectViewDate('${k}')">
+      <span>${k === todayK ? 'Hari ini' : short[wk]}</span><b>${d.getDate()}</b><em>${dots}</em></button>`;
+  }
+  el.innerHTML = html;
+  const sel = el.querySelector('.sel');
+  if (sel && sel.scrollIntoView) sel.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+
 function renderTodayView() {
   const now = new Date();
-  const todayKey = dayKeys[now.getDay()];
-  const todayData = scheduleData[todayKey];
-  if (!todayData) return;
-
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const date = viewDate ? JoanEngine.parseDateKey(viewDate) : now;
+  const isToday = !viewDate;
+  const plan = getPlan(date);
   const container = document.getElementById('today-timeline-list');
   if (!container) return;
 
-  container.innerHTML = todayData.events.map((ev) => {
-    const [startH, startM] = ev.start.split(':').map(Number);
-    const [endH, endM] = ev.end.split(':').map(Number);
-    const startTotal = startH * 60 + startM;
-    let endTotal = endH * 60 + endM;
-    if (endTotal < startTotal) endTotal += 24 * 60;
+  renderDayStrip(now, plan.date);
+  const head = document.getElementById('timeline-heading');
+  if (head) {
+    head.innerHTML = isToday
+      ? 'Rangkaian Hari Ini'
+      : `${date.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' })} <button onclick="selectViewDate('${JoanEngine.dateKey(now)}')" class="tl-back">↩ hari ini</button>`;
+  }
 
-    const isNow = (currentMinutes >= startTotal && currentMinutes < endTotal);
-    const isLocked = ev.isDefault && !masterUnlock;
+  const notes = document.getElementById('today-plan-notes');
+  if (notes) notes.innerHTML = renderPlanNotes(plan);
 
-    return `
-      <div class="relative bg-white dark:bg-slate-900 border ${isNow ? 'timeline-card-active border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200 dark:border-slate-800'} rounded-2xl p-4 transition hover:border-slate-300 dark:hover:border-slate-700 flex items-start justify-between gap-3 group">
-        <div class="flex items-start gap-3 flex-1">
-          <span class="text-xl p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex-shrink-0">${ev.icon}</span>
-          <div class="space-y-1 flex-1">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-xs font-mono font-bold text-slate-900 dark:text-white">${ev.start} - ${ev.end}</span>
-              <span class="${ev.badge} px-2 py-0.5 rounded-md text-[10px] font-semibold">${ev.tag.toUpperCase()}</span>
-              <span class="${ev.dnd} px-2 py-0.5 rounded-md text-[10px] font-semibold">${ev.dndLabel}</span>
-              ${isNow ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500 text-white animate-pulse">SEDANG BERJALAN</span>' : ''}
-              ${ev.isQuizPrep ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-600 text-white animate-pulse">🔥 PERSIAPAN KUIS</span>' : ''}
-              ${ev.isCustom ? '<span class="badge-custom px-2 py-0.5 rounded-md text-[10px] font-bold">AGENDA TAMBAHAN</span>' : ''}
-              ${isLocked ? '<span class="badge-locked px-2 py-0.5 rounded-md text-[10px] font-medium" title="Jadwal pokok terkunci">🔒 Default</span>' : ''}
-            </div>
-            <h4 class="text-sm font-semibold text-slate-900 dark:text-white">${ev.title}</h4>
-            ${ev.detail ? `<p class="text-xs text-slate-500 dark:text-slate-400">${ev.detail}</p>` : ''}
-          </div>
-        </div>
-        <div class="flex items-center gap-1">
-          <button onclick="handleEventClick('${todayKey}', '${ev.id}')" title="${isLocked ? 'Lihat Info Terkunci' : 'Edit Agenda'}" class="p-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition">
-            ${isLocked ? '🔒' : '✏️'}
-          </button>
-        </div>
-      </div>
-    `;
-  }).join('');
+  container.innerHTML = renderTimeline(plan, isToday ? now.getHours() * 60 + now.getMinutes() : null);
 
   renderHabits();
   renderQuizBanner();
+  if (typeof renderFeatureCards === 'function') renderFeatureCards();
 }
 
-// 2. WEEKLY VIEW
+function skipTemplateEventOn(dateKey, id) {
+  if (!hiddenOnDate[dateKey]) hiddenOnDate[dateKey] = [];
+  if (!hiddenOnDate[dateKey].includes(id)) hiddenOnDate[dateKey].push(id);
+  saveExtras();
+  switchView(currentView);
+  showToast('⏭️ Dilewati khusus tanggal ini. Minggu depan tetap muncul.');
+}
+
+
+// 2. WEEKLY VIEW — menampilkan rencana untuk tanggal terdekat dari hari yang dipilih (termasuk agenda khusus tanggal itu)
+function nextDateForWeekday(day) {
+  const today = new Date();
+  for (let i = 0; i < 7; i++) {
+    const d = JoanEngine.addDays(today, i);
+    if (JoanEngine.weekdayKey(d) === day) return d;
+  }
+  return today;
+}
+
 function renderWeeklyView() {
   const containerTabs = document.getElementById('weekly-day-tabs');
   if (containerTabs) {
@@ -504,10 +678,9 @@ function renderWeeklyView() {
     containerTabs.innerHTML = Object.keys(labels).map(day => {
       const isActive = day === currentDay;
       const isSabat = day === 'sabtu';
-      const baseClass = isActive 
-        ? (isSabat ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-blue-600 text-white font-bold') 
+      const baseClass = isActive
+        ? (isSabat ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-blue-600 text-white font-bold')
         : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium';
-
       return `
         <button onclick="switchWeeklyDay('${day}')" class="px-3.5 py-1.5 rounded-xl text-xs transition whitespace-nowrap ${baseClass}">
           ${labels[day]}
@@ -518,40 +691,20 @@ function renderWeeklyView() {
 
   const dayInfo = scheduleData[currentDay];
   if (!dayInfo) return;
+  const date = nextDateForWeekday(currentDay);
+  const plan = getPlan(date);
 
-  document.getElementById('weekly-day-title').textContent = dayInfo.title;
+  document.getElementById('weekly-day-title').textContent = `${dayInfo.title} — ${date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}`;
   document.getElementById('weekly-day-desc').textContent = dayInfo.desc;
   document.getElementById('weekly-stat-sleep').textContent = dayInfo.sleepTarget;
   document.getElementById('weekly-stat-hobby').textContent = dayInfo.hobbyTarget;
 
+  const notes = document.getElementById('weekly-plan-notes');
+  if (notes) notes.innerHTML = renderPlanNotes(plan);
+
   const container = document.getElementById('weekly-timeline-list');
   if (!container) return;
-
-  container.innerHTML = dayInfo.events.map((ev) => {
-    const isLocked = ev.isDefault && !masterUnlock;
-    return `
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 transition hover:border-slate-300 dark:hover:border-slate-700 flex items-start justify-between gap-3">
-        <div class="flex items-start gap-3 flex-1">
-          <span class="text-xl p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex-shrink-0">${ev.icon}</span>
-          <div class="space-y-1 flex-1">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-xs font-mono font-bold text-slate-900 dark:text-white">${ev.start} - ${ev.end}</span>
-              <span class="${ev.badge} px-2 py-0.5 rounded-md text-[10px] font-semibold">${ev.tag.toUpperCase()}</span>
-              <span class="${ev.dnd} px-2 py-0.5 rounded-md text-[10px] font-semibold">${ev.dndLabel}</span>
-              ${ev.isQuizPrep ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-600 text-white">🔥 PERSIAPAN KUIS</span>' : ''}
-              ${ev.isCustom ? '<span class="badge-custom px-2 py-0.5 rounded-md text-[10px] font-bold">AGENDA TAMBAHAN</span>' : ''}
-              ${isLocked ? '<span class="badge-locked px-2 py-0.5 rounded-md text-[10px] font-medium">🔒 Default</span>' : ''}
-            </div>
-            <h4 class="text-sm font-semibold text-slate-900 dark:text-white">${ev.title}</h4>
-            ${ev.detail ? `<p class="text-xs text-slate-500 dark:text-slate-400">${ev.detail}</p>` : ''}
-          </div>
-        </div>
-        <button onclick="handleEventClick('${currentDay}', '${ev.id}')" title="${isLocked ? 'Info Terkunci' : 'Edit Agenda'}" class="p-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition">
-          ${isLocked ? '🔒' : '✏️'}
-        </button>
-      </div>
-    `;
-  }).join('');
+  container.innerHTML = renderTimeline(plan, null);
 }
 
 function switchWeeklyDay(day) {
@@ -560,20 +713,23 @@ function switchWeeklyDay(day) {
 }
 
 // 3. CUSTOM EVENTS VIEW (AGENDA TAMBAHAN & RAPAT DADAKAN)
+// 3. CUSTOM EVENTS VIEW (AGENDA TAMBAHAN, RAPAT DADAKAN, WAKTU PRIBADI)
 function renderCustomView() {
   const container = document.getElementById('custom-events-list');
   if (!container) return;
 
-  const customEvents = [];
+  const todayKey = JoanEngine.dateKey(new Date());
+  const items = [];
+  Object.keys(datedEvents).filter(k => k >= todayKey).sort().forEach(k => {
+    datedEvents[k].forEach(ev => items.push({ key: k, once: true, ev }));
+  });
   Object.keys(scheduleData).forEach(day => {
     scheduleData[day].events.forEach(ev => {
-      if (!ev.isDefault || ev.isCustom || ev.isSudden) {
-        customEvents.push({ day, ...ev });
-      }
+      if (!ev.isDefault || ev.isCustom || ev.isSudden) items.push({ key: day, once: false, ev });
     });
   });
 
-  if (customEvents.length === 0) {
+  if (items.length === 0) {
     container.innerHTML = `
       <div class="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-800 rounded-3xl p-8 text-center space-y-3">
         <span class="text-4xl">🍃</span>
@@ -589,38 +745,34 @@ function renderCustomView() {
     return;
   }
 
-  const dayNames = {
-    senin: 'Senin', selasa: 'Selasa', rabu: 'Rabu', kamis: 'Kamis',
-    jumat: 'Jumat', sabtu: 'Sabtu', minggu: 'Minggu'
-  };
-
-  container.innerHTML = customEvents.map(ev => `
-    <div class="bg-white dark:bg-slate-900 border border-amber-500/30 rounded-2xl p-4 shadow-sm flex items-start justify-between gap-3">
+  container.innerHTML = items.map(({ key, once, ev }) => {
+    const label = once
+      ? JoanEngine.parseDateKey(key).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase()
+      : `TIAP ${JoanEngine.DAY_LABELS[key].toUpperCase()}`;
+    return `
+    <div class="bg-white dark:bg-slate-900 border ${once ? 'border-amber-500/30' : 'border-violet-500/30'} rounded-2xl p-4 shadow-sm flex items-start justify-between gap-3">
       <div class="flex items-start gap-3 flex-1">
         <span class="text-2xl p-2.5 rounded-xl bg-amber-500/10 text-amber-500 flex-shrink-0">${ev.icon || '⚡'}</span>
         <div class="space-y-1 flex-1">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500 text-slate-950">${dayNames[ev.day].toUpperCase()}</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${once ? 'bg-amber-500 text-slate-950' : 'bg-violet-500 text-white'}">${label}</span>
             <span class="text-xs font-mono font-bold text-slate-900 dark:text-white">${ev.start} - ${ev.end}</span>
-            <span class="${ev.dnd} px-2 py-0.5 rounded-md text-[10px] font-semibold">${ev.dndLabel}</span>
+            ${KIND_BADGE[ev.kind || JoanEngine.classifyEvent(ev)] || ''}
+            ${ev.personal ? '<span class="badge-metime px-2 py-0.5 rounded-md text-[10px] font-bold">🔋 WAKTU PRIBADI</span>' : ''}
           </div>
-          <h4 class="text-sm font-semibold text-slate-900 dark:text-white">${ev.title}</h4>
-          ${ev.detail ? `<p class="text-xs text-slate-500 dark:text-slate-400">${ev.detail}</p>` : ''}
+          <h4 class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHTML(ev.title)}</h4>
+          ${ev.detail ? `<p class="text-xs text-slate-500 dark:text-slate-400">${escapeHTML(ev.detail)}</p>` : ''}
+          ${!once && ev.isSudden ? '<p class="text-[11px] text-violet-600 dark:text-violet-300">ℹ️ Rapat dadakan dari versi lama ini nempel tiap minggu. Hapus kalau cuma sekali.</p>' : ''}
         </div>
       </div>
       <div class="flex items-center gap-1.5">
-        <button onclick="openEditModal('${ev.day}', '${ev.id}')" title="Edit Agenda" class="p-2 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 transition">
-          ✏️ Edit
-        </button>
-        <button onclick="deleteCustomEvent('${ev.day}', '${ev.id}')" title="Hapus Agenda" class="p-2 text-xs rounded-xl bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 transition">
-          🗑️
-        </button>
+        <button onclick="openEditModal('${key}', '${ev.id}')" title="Edit Agenda" class="p-2 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 transition">✏️ Edit</button>
+        <button onclick="deleteCustomEvent('${key}', '${ev.id}')" title="Hapus Agenda" class="p-2 text-xs rounded-xl bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 transition">🗑️</button>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
-// 4. SETTINGS VIEW
 function renderSettingsView() {
   const toggleLock = document.getElementById('toggle-master-lock');
   if (toggleLock) toggleLock.checked = !masterUnlock;
@@ -638,6 +790,16 @@ function renderSettingsView() {
 }
 
 // --- CLOCK & REALTIME ACTIVITY TRACKER ---
+// --- CLOCK & REALTIME ACTIVITY TRACKER ---
+let _planCache = { key: null, plan: null };
+function getTodayPlanCached(now) {
+  const k = JoanEngine.dateKey(now) + '|' + planVersion;
+  if (_planCache.key !== k) {
+    _planCache = { key: k, plan: getPlan(now) };
+  }
+  return _planCache.plan;
+}
+
 function updateLiveClock() {
   const now = new Date();
   const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -648,21 +810,16 @@ function updateLiveClock() {
   if (clockEl) clockEl.textContent = timeStr;
   if (dateEl) dateEl.textContent = dateStr;
 
-  const todayKey = dayKeys[now.getDay()];
-  const todayEvents = scheduleData[todayKey]?.events || [];
+  const todayEvents = getTodayPlanCached(now).events;
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
   let activeEvent = null;
   let nextEvent = null;
-
   for (let i = 0; i < todayEvents.length; i++) {
     const ev = todayEvents[i];
-    const [startH, startM] = ev.start.split(':').map(Number);
-    const [endH, endM] = ev.end.split(':').map(Number);
-    const startTotal = startH * 60 + startM;
-    let endTotal = endH * 60 + endM;
-    if (endTotal < startTotal) endTotal += 24 * 60;
-
+    const startTotal = JoanEngine.toMin(ev.start);
+    let endTotal = JoanEngine.toMin(ev.end);
+    if (endTotal <= startTotal) endTotal += 24 * 60;
     if (currentMinutes >= startTotal && currentMinutes < endTotal) {
       activeEvent = ev;
       nextEvent = todayEvents[i + 1] || null;
@@ -672,84 +829,108 @@ function updateLiveClock() {
     }
   }
 
-  // Update Hero Banner
   const liveTitle = document.getElementById('live-task-title');
   const liveCountdown = document.getElementById('live-task-countdown');
   const dndIndicator = document.getElementById('current-dnd-status');
 
   if (activeEvent) {
-    if (liveTitle) liveTitle.textContent = `${activeEvent.icon} ${activeEvent.title}`;
-
+    if (liveTitle) liveTitle.textContent = `${activeEvent.icon || '📌'} ${activeEvent.title}`;
     const [endH, endM] = activeEvent.end.split(':').map(Number);
-    let endTarget = new Date(now);
+    const endTarget = new Date(now);
     endTarget.setHours(endH, endM, 0, 0);
     if (endTarget < now) endTarget.setDate(endTarget.getDate() + 1);
-
     const diffSec = Math.floor((endTarget - now) / 1000);
-    const m = Math.floor(diffSec / 60);
+    const h = Math.floor(diffSec / 3600);
+    const m = Math.floor((diffSec % 3600) / 60);
     const s = diffSec % 60;
-    if (liveCountdown) liveCountdown.textContent = `${m}m ${s}s lagi menuju: ${nextEvent ? nextEvent.title : 'Istirahat'}`;
-
+    if (liveCountdown) liveCountdown.textContent = `${h ? h + 'j ' : ''}${m}m ${s}s lagi menuju: ${nextEvent ? nextEvent.title : 'Istirahat'}`;
     if (dndIndicator) {
-      dndIndicator.className = `${activeEvent.dnd} px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 shadow-sm`;
-      dndIndicator.innerHTML = `<span>Status HP:</span> <strong>${activeEvent.dndLabel}</strong>`;
-    }
-
-    // Trigger Notification if activity newly started!
-    if (activeEvent.id !== lastNotifiedEventId) {
-      lastNotifiedEventId = activeEvent.id;
-      notifyActivityChange(activeEvent);
+      dndIndicator.className = `${activeEvent.dnd || 'dnd-normal'} px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 shadow-sm`;
+      dndIndicator.innerHTML = `<span>Status HP:</span> <strong>${activeEvent.dndLabel || '🔔 Normal'}</strong>`;
     }
   } else {
-    if (liveTitle) liveTitle.textContent = "Waktu Fleksibel / Kosong";
-    if (liveCountdown && nextEvent) {
-      liveCountdown.textContent = `Aktivitas berikutnya: ${nextEvent.start} - ${nextEvent.title}`;
-    }
+    if (liveTitle) liveTitle.textContent = 'Waktu Fleksibel / Kosong';
+    if (liveCountdown && nextEvent) liveCountdown.textContent = `Aktivitas berikutnya: ${nextEvent.start} - ${nextEvent.title}`;
     if (dndIndicator) {
-      dndIndicator.className = "dnd-normal px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 shadow-sm";
-      dndIndicator.innerHTML = `<span>Status HP:</span> <strong>🔔 Normal</strong>`;
+      dndIndicator.className = 'dnd-normal px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 shadow-sm';
+      dndIndicator.innerHTML = '<span>Status HP:</span> <strong>🔔 Normal</strong>';
     }
+  }
+
+  // Ganti hari → render ulang
+  const dk = JoanEngine.dateKey(now);
+  if (lastRenderedDate && lastRenderedDate !== dk && currentView === 'today') renderTodayView();
+  lastRenderedDate = dk;
+
+  if (now.getSeconds() % 10 === 0) runLocalReminders(now);
+}
+
+// --- PENGINGAT LOKAL (selama aplikasi terbuka) ---
+// Kalau Web Push aktif, notifikasi sistem dikirim server; di sini cuma tampil banner di layar.
+function getLocalReminders() {
+  if (!localReminders) {
+    const today = new Date();
+    localReminders = JoanEngine.buildReminders(JoanEngine.addDays(today, -1), 3, getState(), Object.assign({}, appSettings, { checkins: wakeCheckins, now: new Date(Date.now() - 3 * 60000) }));
+  }
+  return localReminders;
+}
+
+function runLocalReminders(now) {
+  const fired = readJSON('joan_fired_reminders', {});
+  const t = now.getTime();
+  let changed = false;
+  for (const r of getLocalReminders()) {
+    if (r.at > t || r.at < t - 2 * 60000 || fired[r.id]) continue;
+    if (r.wakeGroup && wakeCheckins[r.wakeGroup.replace('wake-', '')]) continue;
+    fired[r.id] = t;
+    changed = true;
+    notifyReminder(r);
+  }
+  if (changed) {
+    for (const k of Object.keys(fired)) if (fired[k] < t - 2 * 86400000) delete fired[k];
+    localStorage.setItem('joan_fired_reminders', JSON.stringify(fired));
   }
 }
 
 // --- EVENT CLICK / EDIT HANDLER ---
-function handleEventClick(day, id) {
-  const ev = scheduleData[day]?.events.find(e => e.id === id);
+// --- EVENT CLICK / EDIT HANDLER ---
+// `key` = hari template ('senin') atau tanggal ('2026-12-14')
+function handleEventClick(key, id) {
+  const list = getEventList(key);
+  const ev = list && list.find(e => e.id === id);
   if (!ev) return;
 
-  if (ev.isDefault && !masterUnlock) {
-    // Show Locked Modal
+  if (scheduleData[key] && ev.isDefault && !masterUnlock) {
     document.getElementById('locked-event-title').textContent = ev.title;
-    document.getElementById('locked-event-time').textContent = `${ev.start} - ${ev.end} (${day.toUpperCase()})`;
+    document.getElementById('locked-event-time').textContent = `${ev.start} - ${ev.end} (${key.toUpperCase()})`;
     document.getElementById('modal-locked-notice').classList.remove('hidden');
   } else {
-    // Open full edit modal
-    openEditModal(day, id);
+    openEditModal(key, id);
   }
 }
 
-function openEditModal(day, id) {
-  const ev = scheduleData[day]?.events.find(e => e.id === id);
+function openEditModal(key, id) {
+  const list = getEventList(key);
+  const ev = list && list.find(e => e.id === id);
   if (!ev) return;
 
-  document.getElementById('edit-day').value = day;
+  document.getElementById('edit-day').value = key;
   document.getElementById('edit-id').value = id;
   document.getElementById('edit-title').value = ev.title;
   document.getElementById('edit-start').value = ev.start;
   document.getElementById('edit-end').value = ev.end;
-  document.getElementById('edit-dnd').value = ev.dnd;
+  document.getElementById('edit-dnd').value = ev.dnd || 'dnd-normal';
   document.getElementById('edit-detail').value = ev.detail || '';
+  const kindEl = document.getElementById('edit-kind');
+  if (kindEl) kindEl.value = ev.kind || JoanEngine.classifyEvent(ev);
+  const critEl = document.getElementById('edit-critical');
+  if (critEl) critEl.checked = !!ev.critical;
 
-  // Delete button only for non-default or if master unlocked
   const btnDelete = document.getElementById('btn-delete-event');
   if (btnDelete) {
-    if (!ev.isDefault || masterUnlock) {
-      btnDelete.classList.remove('hidden');
-    } else {
-      btnDelete.classList.add('hidden');
-    }
+    if (!scheduleData[key] || !ev.isDefault || masterUnlock) btnDelete.classList.remove('hidden');
+    else btnDelete.classList.add('hidden');
   }
-
   document.getElementById('modal-edit-event').classList.remove('hidden');
 }
 
@@ -757,44 +938,39 @@ function closeEditModal() {
   document.getElementById('modal-edit-event').classList.add('hidden');
 }
 
+const DND_LABELS = { 'dnd-total': '🔕 Total DND', 'dnd-focus': '🎯 Focus', 'dnd-normal': '🔔 Normal' };
+
+function sortEvents(list) {
+  list.sort((a, b) => JoanEngine.toMin(a.start) - JoanEngine.toMin(b.start));
+}
+
 function saveEditedEvent(e) {
   e.preventDefault();
-  const day = document.getElementById('edit-day').value;
+  const key = document.getElementById('edit-day').value;
   const id = document.getElementById('edit-id').value;
-  const title = document.getElementById('edit-title').value.trim();
-  const start = document.getElementById('edit-start').value;
-  const end = document.getElementById('edit-end').value;
-  const dnd = document.getElementById('edit-dnd').value;
-  const detail = document.getElementById('edit-detail').value.trim();
-
-  const evList = scheduleData[day].events;
-  const idx = evList.findIndex(e => e.id === id);
+  const evList = getEventList(key);
+  const idx = evList ? evList.findIndex(x => x.id === id) : -1;
   if (idx === -1) return;
 
-  const dndLabels = {
-    'dnd-total': '🔕 Total DND',
-    'dnd-focus': '🎯 Focus',
-    'dnd-normal': '🔔 Normal'
-  };
+  const dnd = document.getElementById('edit-dnd').value;
+  const ev = evList[idx];
+  ev.title = document.getElementById('edit-title').value.trim();
+  ev.start = document.getElementById('edit-start').value;
+  ev.end = document.getElementById('edit-end').value;
+  ev.dnd = dnd;
+  ev.dndLabel = DND_LABELS[dnd];
+  ev.detail = document.getElementById('edit-detail').value.trim();
+  const kindEl = document.getElementById('edit-kind');
+  if (kindEl) ev.kind = kindEl.value;
+  const critEl = document.getElementById('edit-critical');
+  if (critEl) ev.critical = critEl.checked;
 
-  evList[idx].title = title;
-  evList[idx].start = start;
-  evList[idx].end = end;
-  evList[idx].dnd = dnd;
-  evList[idx].dndLabel = dndLabels[dnd];
-  evList[idx].detail = detail;
-
-  // Re-sort
-  evList.sort((a, b) => {
-    const [aH, aM] = a.start.split(':').map(Number);
-    const [bH, bM] = b.start.split(':').map(Number);
-    return (aH * 60 + aM) - (bH * 60 + bM);
-  });
-
+  sortEvents(evList);
   saveSchedule();
+  saveExtras();
   closeEditModal();
   switchView(currentView);
-  showToast("Perubahan agenda berhasil disimpan!");
+  showToast('Perubahan agenda berhasil disimpan!');
 }
 
 function deleteCurrentEditingEvent() {
@@ -807,16 +983,34 @@ function deleteCurrentEditingEvent() {
   }
 }
 
-function deleteCustomEvent(day, id) {
-  scheduleData[day].events = scheduleData[day].events.filter(e => e.id !== id);
-  saveSchedule();
+function deleteCustomEvent(key, id) {
+  if (scheduleData[key]) {
+    scheduleData[key].events = scheduleData[key].events.filter(e => e.id !== id);
+    saveSchedule();
+  } else if (datedEvents[key]) {
+    datedEvents[key] = datedEvents[key].filter(e => e.id !== id);
+    if (!datedEvents[key].length) delete datedEvents[key];
+    saveExtras();
+  }
   switchView(currentView);
-  showToast("Agenda telah dihapus.");
+  showToast('Agenda telah dihapus.');
 }
 
 // --- ADD CUSTOM EVENT MODAL ---
 function openAddCustomModal() {
+  const dateEl = document.getElementById('add-date');
+  if (dateEl && !dateEl.value) dateEl.value = JoanEngine.dateKey(new Date());
+  toggleAddRepeat();
   document.getElementById('modal-add-custom').classList.remove('hidden');
+}
+
+function toggleAddRepeat() {
+  const rep = document.getElementById('add-repeat');
+  const weekly = rep && rep.value === 'weekly';
+  const dayWrap = document.getElementById('add-day-wrap');
+  const dateWrap = document.getElementById('add-date-wrap');
+  if (dayWrap) dayWrap.classList.toggle('hidden', !weekly);
+  if (dateWrap) dateWrap.classList.toggle('hidden', weekly);
 }
 
 function closeAddCustomModal() {
@@ -825,52 +1019,41 @@ function closeAddCustomModal() {
 
 function saveNewCustomEvent(e) {
   e.preventDefault();
-  const day = document.getElementById('add-day').value;
-  const title = document.getElementById('add-title').value.trim();
-  const start = document.getElementById('add-start').value;
-  const end = document.getElementById('add-end').value;
+  const weekly = document.getElementById('add-repeat').value === 'weekly';
+  const key = weekly ? document.getElementById('add-day').value : document.getElementById('add-date').value;
   const dnd = document.getElementById('add-dnd').value;
-  const detail = document.getElementById('add-detail').value.trim();
-
-  const dndLabels = {
-    'dnd-total': '🔕 Total DND',
-    'dnd-focus': '🎯 Focus',
-    'dnd-normal': '🔔 Normal'
-  };
+  const kind = document.getElementById('add-kind').value;
 
   const newEv = {
     id: `custom-${Date.now()}`,
-    start: start,
-    end: end,
-    title: title,
-    tag: "buffer",
-    badge: "badge-buffer",
-    icon: "⚡",
-    dnd: dnd,
-    dndLabel: dndLabels[dnd],
-    type: "float",
+    start: document.getElementById('add-start').value,
+    end: document.getElementById('add-end').value,
+    title: document.getElementById('add-title').value.trim(),
+    tag: kind === 'fixed' ? 'rapat' : 'agenda',
+    badge: kind === 'fixed' ? 'badge-kuliah' : 'badge-buffer',
+    icon: kind === 'fixed' ? '📌' : '⚡',
+    dnd,
+    dndLabel: DND_LABELS[dnd],
+    kind,
     isDefault: false,
     isCustom: true,
-    detail: detail
+    detail: document.getElementById('add-detail').value.trim()
   };
 
-  scheduleData[day].events.push(newEv);
-  scheduleData[day].events.sort((a, b) => {
-    const [aH, aM] = a.start.split(':').map(Number);
-    const [bH, bM] = b.start.split(':').map(Number);
-    return (aH * 60 + aM) - (bH * 60 + bM);
-  });
-
-  saveSchedule();
+  const list = getEventList(key);
+  list.push(newEv);
+  sortEvents(list);
+  if (weekly) saveSchedule(); else saveExtras();
   closeAddCustomModal();
   switchView('custom');
-  showToast("Agenda tambahan berhasil ditambahkan!");
+  showToast(weekly ? `Agenda ditambahkan tiap ${JoanEngine.DAY_LABELS[key]}.` : 'Agenda ditambahkan khusus tanggal itu.');
 }
 
 // --- DYNAMIC AUTO-RESCHEDULE (RAPAT DADAKAN) ---
+// --- RAPAT / AGENDA DADAKAN (khusus 1 tanggal, kegiatan fleksibel otomatis menyesuaikan) ---
 function openRescheduleModal() {
   document.getElementById('modal-reschedule').classList.remove('hidden');
-  document.getElementById('reschedule-day').value = dayKeys[new Date().getDay()];
+  document.getElementById('reschedule-date').value = JoanEngine.dateKey(new Date());
 }
 
 function closeRescheduleModal() {
@@ -879,109 +1062,72 @@ function closeRescheduleModal() {
 
 function executeAutoReschedule(e) {
   e.preventDefault();
-  const day = document.getElementById('reschedule-day').value;
-  const title = document.getElementById('meeting-title').value.trim() || "Rapat Dadakan";
+  const key = document.getElementById('reschedule-date').value;
+  const title = document.getElementById('meeting-title').value.trim() || 'Rapat Dadakan';
   const start = document.getElementById('meeting-start').value;
   const end = document.getElementById('meeting-end').value;
-
-  const [mStartH, mStartM] = start.split(':').map(Number);
-  const [mEndH, mEndM] = end.split(':').map(Number);
-  const meetingStartM = mStartH * 60 + mStartM;
-  const meetingEndM = mEndH * 60 + mEndM;
-
-  const dayEvents = scheduleData[day].events;
-  let shiftedTask = null;
-  const newEvents = [];
-
-  for (let ev of dayEvents) {
-    const [eStartH, eStartM] = ev.start.split(':').map(Number);
-    const [eEndH, eEndM] = ev.end.split(':').map(Number);
-    const eStartMins = eStartH * 60 + eStartM;
-    const eEndMins = eEndH * 60 + eEndM;
-
-    const isOverlap = (meetingStartM < eEndMins && meetingEndM > eStartMins);
-
-    if (isOverlap) {
-      if (ev.type === 'anchor') {
-        const proceed = confirm(`Peringatan: Jam ini menabrak jadwal penting: '${ev.title}'. Apakah yakin ingin memasukkan rapat dadakan?`);
-        if (!proceed) return;
-        newEvents.push(ev);
-      } else {
-        shiftedTask = { ...ev };
-      }
-    } else {
-      newEvents.push(ev);
-    }
-  }
+  const dnd = document.getElementById('meeting-dnd') ? document.getElementById('meeting-dnd').value : 'dnd-total';
 
   const meetingEvent = {
     id: `sudden-${Date.now()}`,
-    start: start,
-    end: end,
+    start,
+    end,
     title: `⚡ ${title}`,
-    tag: "buffer",
-    badge: "badge-buffer",
-    icon: "⚡",
-    dnd: "dnd-total",
-    dndLabel: "🔕 Total DND",
-    type: "buffer",
+    tag: 'rapat',
+    badge: 'badge-kuliah',
+    icon: '⚡',
+    dnd,
+    dndLabel: DND_LABELS[dnd],
+    kind: 'fixed',
     isDefault: false,
     isCustom: true,
     isSudden: true,
-    detail: "Rapat Dadakan yang dimasukkan secara dinamis"
+    detail: 'Agenda dadakan (khusus tanggal ini)'
   };
 
-  newEvents.push(meetingEvent);
+  const list = getEventList(key);
+  list.push(meetingEvent);
+  sortEvents(list);
+  saveExtras();
 
-  if (shiftedTask) {
-    shiftedTask.isCustom = true;
-    shiftedTask.start = "17:45";
-    shiftedTask.end = "18:45";
-    shiftedTask.title = `[Digeser] ${shiftedTask.title}`;
-    newEvents.push(shiftedTask);
-  }
-
-  newEvents.sort((a, b) => {
-    const [aH, aM] = a.start.split(':').map(Number);
-    const [bH, bM] = b.start.split(':').map(Number);
-    return (aH * 60 + aM) - (bH * 60 + bM);
-  });
-
-  scheduleData[day].events = newEvents;
-  saveSchedule();
+  const plan = getPlan(JoanEngine.parseDateKey(key));
+  const moved = plan.changes.filter(c => c.type !== 'skipped').length;
   closeRescheduleModal();
-  switchView('today');
+  document.getElementById('meeting-title').value = '';
+  switchView(key === JoanEngine.dateKey(new Date()) ? 'today' : 'custom');
   playChime();
-  showToast("Rapat dadakan berhasil dimasukkan! Tugas yang tertabrak otomatis digeser ke Buffer Zone.");
+  if (plan.conflicts.length) {
+    showToast('⚠️ Rapat ditambahkan, tapi bentrok dengan kegiatan TETAP lain. Cek tanda merah di jadwal.');
+  } else {
+    showToast(`✅ Rapat masuk. ${moved} kegiatan fleksibel disesuaikan${plan.skipped.length ? `, ${plan.skipped.length} dilewati` : ''}.`);
+  }
 }
 
 // --- HABIT CHECKLIST ---
 function renderHabits() {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = JoanEngine.dateKey(new Date());
   const todayHabits = habitsData[todayStr] || {
     kasur: false, air: false, keyboard: false, jepang: false, dnd: false
   };
 
   const habitItems = [
-    { key: 'kasur', label: 'Rapikan Kasur Seketika Bangun', icon: '🛏️' },
-    { key: 'air', label: 'Minum Air Putih 500ml', icon: '💧' },
-    { key: 'keyboard', label: 'Latihan Keyboard Elektrik (Piano)', icon: '🎹' },
-    { key: 'jepang', label: 'Buku Latihan Bahasa Jepang Fisik', icon: '🇯🇵' },
-    { key: 'dnd', label: 'Pasang DND HP Saat Belajar/Sabat', icon: '🔕' }
+    { key: 'kasur', label: 'Rapikan kasur', icon: '🛏️' },
+    { key: 'air', label: 'Air 500ml', icon: '💧' },
+    { key: 'keyboard', label: 'Keyboard', icon: '🎹' },
+    { key: 'jepang', label: 'Jepang', icon: '🇯🇵' },
+    { key: 'dnd', label: 'DND HP', icon: '🔕' }
   ];
 
   const container = document.getElementById('habit-list');
   if (!container) return;
 
   container.innerHTML = habitItems.map(item => {
-    const checked = todayHabits[item.key] ? 'checked' : '';
+    const on = !!todayHabits[item.key];
     return `
-      <label class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition border border-slate-100 dark:border-slate-800">
-        <input type="checkbox" onchange="toggleHabit('${item.key}')" ${checked} class="habit-checkbox w-4 h-4 rounded text-emerald-500 focus:ring-0 border-slate-300 dark:border-slate-600">
-        <span class="text-base">${item.icon}</span>
-        <span class="text-xs font-medium text-slate-700 dark:text-slate-300 ${checked ? 'line-through text-slate-400 dark:text-slate-500' : ''}">${item.label}</span>
-      </label>
-    `;
+      <button type="button" onclick="toggleHabit('${item.key}')" class="habit-bubble ${on ? 'on' : ''}" aria-pressed="${on}">
+        <span class="hb-icon">${on ? '✓' : item.icon}</span>
+        <span class="hb-label">${item.label}</span>
+      </button>`;
   }).join('');
 
   const total = habitItems.length;
@@ -990,11 +1136,11 @@ function renderHabits() {
   const progressBar = document.getElementById('habit-progress-bar');
   const progressText = document.getElementById('habit-progress-text');
   if (progressBar) progressBar.style.width = `${pct}%`;
-  if (progressText) progressText.textContent = `${completed}/${total} Selesai (${pct}%)`;
+  if (progressText) progressText.textContent = `${completed}/${total}`;
 }
 
 function toggleHabit(key) {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = JoanEngine.dateKey(new Date());
   if (!habitsData[todayStr]) {
     habitsData[todayStr] = { kasur: false, air: false, keyboard: false, jepang: false, dnd: false };
   }
@@ -1023,7 +1169,7 @@ function exportData() {
   const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(scheduleData, null, 2));
   const dlAnchor = document.createElement('a');
   dlAnchor.setAttribute("href", dataStr);
-  dlAnchor.setAttribute("download", `jadwal_joan_${new Date().toISOString().split('T')[0]}.json`);
+  dlAnchor.setAttribute("download", `jadwal_joan_${JoanEngine.dateKey(new Date())}.json`);
   dlAnchor.click();
 }
 
@@ -1423,93 +1569,80 @@ function closeDNDGuide() {
   document.getElementById('modal-dnd-guide').classList.add('hidden');
 }
 
-// --- EXPORT TO ICALENDAR (.ICS) FOR ANDROID SYSTEM CALENDAR & DND ---
+// --- EXPORT KE KALENDER HP (.ics) ---
+// Alarm kalender HP tetap bunyi walau browser/aplikasi ditutup → paling andal untuk kuliah & bangun pagi.
+function icsEscape(str) {
+  return String(str || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+}
+
 function exportToICS() {
-  const eventsToExport = [];
+  const byDayCode = { senin: 'MO', selasa: 'TU', rabu: 'WE', kamis: 'TH', jumat: 'FR', sabtu: 'SA', minggu: 'SU' };
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Joan Schedule//Jadwal Joan v4//ID', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'X-WR-CALNAME:Jadwal Joan', 'X-WR-TIMEZONE:Asia/Jakarta',
+    'BEGIN:VTIMEZONE', 'TZID:Asia/Jakarta', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0700', 'TZOFFSETTO:+0700', 'TZNAME:WIB', 'END:STANDARD', 'END:VTIMEZONE'
+  ];
+  const alarm = (trigger, text) => ['BEGIN:VALARM', `TRIGGER:${trigger}`, 'ACTION:DISPLAY', `DESCRIPTION:${icsEscape(text)}`, 'END:VALARM'];
+  let count = 0;
 
-  // Reference week dates (2026-09-07 is Monday)
-  const dayDates = {
-    'senin': { date: '20260907', byDay: 'MO' },
-    'selasa': { date: '20260908', byDay: 'TU' },
-    'rabu': { date: '20260909', byDay: 'WE' },
-    'kamis': { date: '20260910', byDay: 'TH' },
-    'jumat': { date: '20260911', byDay: 'FR' },
-    'sabtu': { date: '20260912', byDay: 'SA' },
-    'minggu': { date: '20260913', byDay: 'SU' }
-  };
-
-  for (const [dayKey, dayObj] of Object.entries(scheduleData)) {
-    const dayMeta = dayDates[dayKey];
-    if (!dayMeta || !dayObj.events) continue;
-
-    for (const ev of dayObj.events) {
-      // Export kuliah, sabat, quiz prep, and critical departure anchors
-      if (ev.tag === 'kuliah' || ev.tag === 'sabat' || ev.isQuizPrep || (ev.type === 'anchor' && ev.title.includes('Berangkat'))) {
-        const startClean = ev.start.replace(':', '') + '00';
-        const endClean = ev.end.replace(':', '') + '00';
-
-        eventsToExport.push({
-          uid: `joan-${dayKey}-${ev.id}@jadwal-joan.app`,
-          start: `${dayMeta.date}T${startClean}`,
-          end: `${dayMeta.date}T${endClean}`,
-          byDay: dayMeta.byDay,
-          summary: ev.title,
-          description: `${ev.detail || ''} | Rekomendasi DND: ${ev.dndLabel}`,
-          location: ev.detail && ev.detail.includes('Ruang:') ? ev.detail.split('Ruang:')[1].split('•')[0].trim() : 'Telkom University'
-        });
+  for (const day of Object.keys(byDayCode)) {
+    const date = nextDateForWeekday(day);
+    const ymd = JoanEngine.dateKey(date).replace(/-/g, '');
+    for (const raw of (scheduleData[day] && scheduleData[day].events) || []) {
+      const ev = JoanEngine.annotateEvent(raw);
+      const isGo = /berangkat/i.test(ev.title);
+      if (!(ev.tag === 'kuliah' || ev.tag === 'sabat' || ev.isWake || isGo || ev.isQuizPrep)) continue;
+      const s = JoanEngine.toMin(ev.start);
+      let e = JoanEngine.toMin(ev.end);
+      if (e <= s) e += 1440;
+      const endDate = JoanEngine.dateKey(JoanEngine.addDays(date, Math.floor(e / 1440))).replace(/-/g, '');
+      const fmt = m => JoanEngine.toHHMM(m).replace(':', '') + '00';
+      const location = ev.detail && ev.detail.includes('Ruang:') ? ev.detail.split('Ruang:')[1].split('•')[0].trim() : 'Telkom University';
+      lines.push('BEGIN:VEVENT',
+        `UID:joan-${day}-${ev.id}@jadwal-joan.app`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART;TZID=Asia/Jakarta:${ymd}T${fmt(s)}`,
+        `DTEND;TZID=Asia/Jakarta:${endDate}T${fmt(e)}`,
+        `RRULE:FREQ=WEEKLY;BYDAY=${byDayCode[day]}`,
+        `SUMMARY:${icsEscape((ev.isWake ? '⏰ ' : ev.critical ? '🚨 ' : '') + ev.title)}`,
+        `LOCATION:${icsEscape(location)}`,
+        `DESCRIPTION:${icsEscape((ev.detail || '') + ' | Mode HP: ' + (ev.dndLabel || ''))}`,
+        'STATUS:CONFIRMED');
+      if (ev.isWake) {
+        // Alarm berulang: tepat waktu, +3, +6, +10 menit
+        lines.push(...alarm('PT0M', 'BANGUN! ' + ev.title), ...alarm('PT3M', 'Masih tidur? Bangun sekarang!'),
+          ...alarm('PT6M', 'Ayo bangun, cek jadwal hari ini'), ...alarm('PT10M', 'TERAKHIR: bangun sekarang!'));
+      } else if (ev.critical) {
+        lines.push(...alarm('-PT10H', 'Besok kelas KRITIS: ' + ev.title + '. Tidur tepat waktu & pasang alarm!'),
+          ...alarm('-PT60M', '1 jam lagi: ' + ev.title), ...alarm('-PT30M', '30 menit lagi: ' + ev.title));
+      } else {
+        lines.push(...alarm(isGo ? '-PT5M' : '-PT15M', 'Pengingat: ' + ev.title));
       }
+      lines.push('END:VEVENT');
+      count++;
     }
   }
+  lines.push('END:VCALENDAR');
 
-  let icsContent = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Joan Schedule//Jadwal Kuliah Joan Tel-U//ID',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    'X-WR-CALNAME:Jadwal Kuliah & Rutinitas Joan',
-    'X-WR-TIMEZONE:Asia/Jakarta'
-  ];
-
-  for (const ev of eventsToExport) {
-    icsContent.push('BEGIN:VEVENT');
-    icsContent.push(`UID:${ev.uid}`);
-    icsContent.push(`DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`);
-    icsContent.push(`DTSTART;TZID=Asia/Jakarta:${ev.start}`);
-    icsContent.push(`DTEND;TZID=Asia/Jakarta:${ev.end}`);
-    icsContent.push(`RRULE:FREQ=WEEKLY;BYDAY=${ev.byDay}`);
-    icsContent.push(`SUMMARY:${ev.summary}`);
-    icsContent.push(`LOCATION:${ev.location}`);
-    icsContent.push(`DESCRIPTION:${ev.description}`);
-    icsContent.push('STATUS:CONFIRMED');
-    // 15-minute popup alarm
-    icsContent.push('BEGIN:VALARM');
-    icsContent.push('TRIGGER:-PT15M');
-    icsContent.push('ACTION:DISPLAY');
-    icsContent.push(`DESCRIPTION:Pengingat 15 menit: ${ev.summary}`);
-    icsContent.push('END:VALARM');
-    icsContent.push('END:VEVENT');
-  }
-
-  icsContent.push('END:VCALENDAR');
-
-  const blob = new Blob([icsContent.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'jadwal_kuliah_joan.ics';
+  link.download = 'jadwal_joan.ics';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 
   playChime();
-  showToast('📅 File .ics berhasil diunduh! Buka file ini di HP untuk sinkronisasi Kalender.');
+  showToast(`📅 ${count} kegiatan (kuliah, berangkat, bangun, Sabat) diekspor. Buka file di HP → impor ke Kalender.`);
 }
 
 // --- INITIALIZATION ---
 document.addEventListener('DOMContentLoaded', () => {
   initData();
+  if (typeof initFeatures === 'function') initFeatures();
   switchView('today');
   updateLiveClock();
   setInterval(updateLiveClock, 1000);
