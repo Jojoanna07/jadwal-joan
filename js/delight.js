@@ -63,65 +63,75 @@
   function greeting(now) {
     const h = now.getHours();
     if (h < 4) return { text: 'Udah malam banget, Joan', mascot: '🌙' };
-    if (h < 11) return { text: 'Selamat pagi, Joan', mascot: '🌸' };
-    if (h < 15) return { text: 'Selamat siang, Joan', mascot: '☀️' };
-    if (h < 18) return { text: 'Selamat sore, Joan', mascot: '🌷' };
-    return { text: 'Selamat malam, Joan', mascot: '🌙' };
+    if (h < 11) return { text: 'Pagi, Joan!', mascot: '🌸' };
+    if (h < 15) return { text: 'Siang, Joan!', mascot: '☀️' };
+    if (h < 18) return { text: 'Sore, Joan!', mascot: '🌷' };
+    return { text: 'Malam, Joan!', mascot: '🌙' };
   }
 
   let affIdx = Math.floor(Math.random() * AFFIRMATIONS.length);
 
   function renderHello() {
-    const host = document.getElementById('joan-hello');
-    if (!host || typeof getPlan !== 'function') return;
+    if (typeof getPlan !== 'function') return;
     const now = new Date();
     const g = greeting(now);
+    const greet = document.getElementById('app-greet');
+    if (greet) greet.innerHTML = `<span class="mascot" onclick="joanNextAffirmation(event)" title="Ketuk aku">${g.mascot}</span> ${g.text}`;
+    const dots = document.getElementById('app-theme-dots');
+    if (dots && !dots.childElementCount) {
+      dots.innerHTML = Object.entries(THEMES).map(([k, t]) => `<button class="theme-dot ${k === currentTheme() ? 'active' : ''}" data-theme="${k}" title="Tema ${t.label}" style="background:${t.color}" onclick="joanSetTheme('${k}', event)"></button>`).join('');
+    }
+    const host = document.getElementById('joan-chips');
+    if (!host) return;
     const plan = getPlan(now);
     const nowMin = now.getHours() * 60 + now.getMinutes();
-    const waking = plan.events.filter(e => !(e.tag === 'sleep' && JoanEngine.toMin(e.end) <= JoanEngine.toMin(e.start)));
-    const done = waking.filter(e => {
-      let end = JoanEngine.toMin(e.end);
-      if (end <= JoanEngine.toMin(e.start)) end += 1440;
-      return end <= nowMin;
-    }).length;
-    const pct = waking.length ? Math.round((done / waking.length) * 100) : 0;
     const tk = JoanEngine.dateKey(now);
-    const habits = (habitsData[now.toISOString().split('T')[0]]) || {};
-    const habitDone = Object.values(habits).filter(Boolean).length;
     const taskToday = plan.events.filter(e => e.isTask);
     const taskLeft = taskToday.filter(e => !taskDone[`${e.taskId}@${tk}`]).length;
     const awake = wakeCheckins[tk];
     const next = plan.events.find(e => JoanEngine.toMin(e.start) > nowMin && e.kind === 'fixed' && e.tag !== 'sleep');
-
     host.innerHTML = `
-      <div class="joan-hello space-y-3">
-        <div class="flex items-center gap-3">
-          <span class="mascot" onclick="joanNextAffirmation(event)" title="Ketuk aku">${g.mascot}</span>
-          <div class="flex-1 min-w-0">
-            <div class="text-lg font-black" style="color:var(--a-strong)">${g.text} 💕</div>
-            <div id="joan-aff" class="text-xs font-semibold text-slate-500">${AFFIRMATIONS[affIdx]}</div>
-          </div>
-          <div class="flex gap-1.5" aria-label="Pilih tema">
-            ${Object.entries(THEMES).map(([k, t]) => `<button class="theme-dot ${k === currentTheme() ? 'active' : ''}" data-theme="${k}" title="Tema ${t.label}" style="background:${t.color}" onclick="joanSetTheme('${k}', event)"></button>`).join('')}
-          </div>
-        </div>
-        <div>
-          <div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1"><span>Hari ini</span><span>${done}/${waking.length} kegiatan lewat • ${pct}%</span></div>
-          <div class="joan-dayline"><div style="width:${pct}%"></div></div>
-        </div>
-        <div class="flex flex-wrap gap-1.5">
-          <span class="joan-chip">${awake ? '☀️ Udah bangun' : '⏰ Belum check-in bangun'}</span>
-          <span class="joan-chip">✅ Rutinitas ${habitDone}/5</span>
-          ${taskToday.length ? `<span class="joan-chip">💰 ${taskLeft ? taskLeft + ' tugas bendahara' : 'Tugas bendahara beres!'}</span>` : ''}
-          ${next ? `<span class="joan-chip">📍 Berikutnya: ${next.start} ${escapeHTML(next.title.replace(/^KULIAH \d+:\s*/, '').slice(0, 28))}</span>` : ''}
-        </div>
-      </div>`;
+      <span id="joan-aff" class="joan-chip joan-chip-soft" onclick="joanNextAffirmation(event)">💌 ${AFFIRMATIONS[affIdx]}</span>
+      ${next ? `<span class="joan-chip">📍 ${next.start} ${escapeHTML(next.title.replace(/^KULIAH \d+:\s*/, '').slice(0, 26))}</span>` : ''}
+      <span class="joan-chip" onclick="${awake ? '' : 'openWakeChallenge()'}">${awake ? '☀️ Udah bangun' : '⏰ Check-in bangun'}</span>
+      ${taskToday.length ? `<span class="joan-chip" onclick="openTaskModal()">💰 ${taskLeft ? taskLeft + ' tugas bendahara' : 'Bendahara beres!'}</span>` : ''}`;
   }
+
+  // ---------- Menu aksi (tombol ＋) ----------
+  const ACTIONS = [
+    ['⚡', 'Rapat / agenda dadakan', 'Jadwal lain otomatis geser', 'openRescheduleModal'],
+    ['🙋', 'Ada yang ngajak', 'Cek jadwal + pesan nolak yang jujur', 'openInviteModal'],
+    ['🔋', 'Blok waktu pribadi', 'Belajar Jepang, recharge, me-time', 'openMetimeModal'],
+    ['🎯', 'Ada kuis / ujian', 'Sisipkan sesi belajar', 'openQuizModal'],
+    ['💰', 'Tugas bendahara', 'Pengingat rutin', 'openTaskModal'],
+    ['➕', 'Agenda biasa', 'Sekali atau tiap minggu', 'openAddCustomModal']
+  ];
+  window.openActionSheet = function () {
+    let sheet = document.getElementById('action-sheet');
+    if (!sheet) {
+      sheet = document.createElement('div');
+      sheet.id = 'action-sheet';
+      sheet.className = 'sheet-backdrop';
+      sheet.onclick = e => { if (e.target === sheet) closeActionSheet(); };
+      sheet.innerHTML = `<div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-title">Ada yang berubah? ✨</div>
+        <div class="sheet-grid">${ACTIONS.map(([ic, t, sub, fn]) => `
+          <button class="sheet-item" onclick="closeActionSheet(); ${fn}()"><span class="si-icon">${ic}</span><span class="si-t">${t}</span><span class="si-s">${sub}</span></button>`).join('')}
+        </div></div>`;
+      document.body.appendChild(sheet);
+    }
+    requestAnimationFrame(() => sheet.classList.add('open'));
+  };
+  window.closeActionSheet = function () {
+    const sheet = document.getElementById('action-sheet');
+    if (sheet) sheet.classList.remove('open');
+  };
 
   window.joanNextAffirmation = function (e) {
     affIdx = (affIdx + 1) % AFFIRMATIONS.length;
     const el = document.getElementById('joan-aff');
-    if (el) el.textContent = AFFIRMATIONS[affIdx];
+    if (el) el.textContent = '💌 ' + AFFIRMATIONS[affIdx];
     burst(e.clientX, e.clientY, 8);
   };
   window.joanSetTheme = function (name, e) {
@@ -164,13 +174,6 @@
   document.addEventListener('DOMContentLoaded', () => {
     setTheme(currentTheme());
 
-    const todayView = document.getElementById('view-today');
-    if (todayView && !document.getElementById('joan-hello')) {
-      const div = document.createElement('div');
-      div.id = 'joan-hello';
-      const hero = document.getElementById('live-activity-card');
-      if (hero) hero.after(div); else todayView.prepend(div);
-    }
     const countdown = document.getElementById('live-task-countdown');
     if (countdown && !document.getElementById('live-progress')) {
       const wrap = document.createElement('div');

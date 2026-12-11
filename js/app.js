@@ -478,50 +478,90 @@ function eventStoreKey(ev, plan) {
   return plan.weekday;
 }
 
-function renderEventCard(ev, plan, isNow) {
+const TAG_LABEL = { kuliah: 'Kuliah', kos: 'Kos', study: 'Belajar', hobi: 'Hobi', jepang: 'Jepang', leisure: 'Santai', buffer: 'Buffer', sleep: 'Tidur', sabat: 'Sabat', rapat: 'Rapat', metime: 'Pribadi', bendahara: 'Bendahara', sosial: 'Teman', agenda: 'Agenda' };
+const KIND_SHORT = { fixed: '⚓ tetap', protected: '🛡️ dijaga', flexible: '↔️ fleksibel', optional: '🍃 opsional' };
+
+function durText(ev) {
+  const s = JoanEngine.toMin(ev.start);
+  let e = JoanEngine.toMin(ev.end);
+  if (e <= s) e += 1440;
+  const d = e - s;
+  return d >= 60 ? `${Math.floor(d / 60)}j${d % 60 ? ' ' + (d % 60) + 'm' : ''}` : `${d}m`;
+}
+
+/** Satu item timeline: jam • titik ikon di garis • gelembung kegiatan (ketuk untuk detail). */
+function renderEventCard(ev, plan, isNow, isPast) {
   const key = eventStoreKey(ev, plan);
   const isTemplate = key === plan.weekday;
   const isLocked = isTemplate && ev.isDefault && !masterUnlock;
   const doneKey = ev.isTask ? `${ev.taskId}@${plan.date}` : null;
   const isDone = doneKey && taskDone[doneKey];
-  const timeHTML = ev.adjust
-    ? `<span class="line-through text-slate-400">${ev.origStart}–${ev.origEnd}</span> <span class="text-amber-600 dark:text-amber-400">→ ${ev.start}–${ev.end}</span>`
-    : `${ev.start} - ${ev.end}`;
-  let action;
-  if (ev.isTask) {
-    action = `<button onclick="toggleTaskDone('${ev.taskId}','${plan.date}')" class="p-2 text-xs rounded-xl ${isDone ? 'bg-emerald-500 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-500'} transition" title="Tandai selesai">${isDone ? '✔' : '☐'}</button>`;
-  } else {
-    action = `<button onclick="handleEventClick('${key}', '${ev.id}')" title="${isLocked ? 'Lihat Info Terkunci' : 'Edit Agenda'}" class="p-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition">${isLocked ? '🔒' : '✏️'}</button>`;
+  const s = JoanEngine.toMin(ev.start);
+  let e = JoanEngine.toMin(ev.end);
+  if (e <= s) e += 1440;
+  const minH = Math.round(Math.min(150, Math.max(64, (e - s) * 1.05)));
+  const tag = ev.tag || 'agenda';
+  const uid = `tl-${plan.date}-${ev.id}`.replace(/[^a-zA-Z0-9-]/g, '');
+
+  const pills = [
+    ev.critical ? '<span class="tl-pill tl-pill-hot">🚨 kritis</span>' : '',
+    ev.adjust === 'moved' ? `<span class="tl-pill tl-pill-warn">🔀 digeser dari ${ev.origStart}</span>` : '',
+    ev.adjust === 'shortened' ? `<span class="tl-pill tl-pill-warn">✂️ dipendekkan</span>` : '',
+    ev.isQuizPrep ? '<span class="tl-pill tl-pill-hot">🔥 persiapan kuis</span>' : '',
+    ev.personal ? '<span class="tl-pill tl-pill-me">🔋 waktu pribadi</span>' : '',
+    !isTemplate && !ev.isTask ? '<span class="tl-pill">📌 khusus hari ini</span>' : ''
+  ].join('');
+
+  let actions = '';
+  if (!ev.isTask) {
+    actions += `<button onclick="event.stopPropagation(); handleEventClick('${key}', '${ev.id}')" class="tl-act">${isLocked ? '🔒 Info' : '✏️ Edit'}</button>`;
     if (isTemplate && ev.kind !== 'fixed') {
-      action += `<button onclick="skipTemplateEventOn('${plan.date}','${ev.id}')" title="Lewati hanya di tanggal ini" class="p-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition">⏭️</button>`;
+      actions += `<button onclick="event.stopPropagation(); skipTemplateEventOn('${plan.date}','${ev.id}')" class="tl-act">⏭️ Lewati hari ini</button>`;
     }
   }
+
   return `
-      <div class="relative bg-white dark:bg-slate-900 border ${isNow ? 'timeline-card-active border-blue-500 ring-2 ring-blue-500/20' : (ev.critical ? 'border-rose-400/60' : 'border-slate-200 dark:border-slate-800')} rounded-2xl p-4 transition flex items-start justify-between gap-3 group ${isDone ? 'opacity-60' : ''}">
-        <div class="flex items-start gap-3 flex-1">
-          <span class="text-xl p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex-shrink-0">${ev.icon || '📌'}</span>
-          <div class="space-y-1 flex-1">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-xs font-mono font-bold text-slate-900 dark:text-white">${timeHTML}</span>
-              ${KIND_BADGE[ev.kind] || ''}
-              <span class="${ev.badge || 'badge-buffer'} px-2 py-0.5 rounded-md text-[10px] font-semibold">${escapeHTML((ev.tag || 'agenda').toUpperCase())}</span>
-              <span class="${ev.dnd || 'dnd-normal'} px-2 py-0.5 rounded-md text-[10px] font-semibold">${ev.dndLabel || '🔔 Normal'}</span>
-              ${ev.critical ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-600 text-white">🚨 KRITIS</span>' : ''}
-              ${isNow ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500 text-white animate-pulse">SEDANG BERJALAN</span>' : ''}
-              ${ev.adjust === 'moved' ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-400 text-slate-950">DIGESER OTOMATIS</span>' : ''}
-              ${ev.adjust === 'shortened' ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-400 text-slate-950">DIPENDEKKAN</span>' : ''}
-              ${ev.isQuizPrep ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-600 text-white animate-pulse">🔥 PERSIAPAN KUIS</span>' : ''}
-              ${ev.personal ? '<span class="badge-metime px-2 py-0.5 rounded-md text-[10px] font-bold">🔋 WAKTU PRIBADI</span>' : ''}
-              ${!isTemplate && !ev.isTask ? '<span class="badge-custom px-2 py-0.5 rounded-md text-[10px] font-bold">KHUSUS TANGGAL INI</span>' : ''}
-              ${isTemplate && ev.isCustom ? '<span class="badge-custom px-2 py-0.5 rounded-md text-[10px] font-bold">TIAP MINGGU</span>' : ''}
-              ${isLocked ? '<span class="badge-locked px-2 py-0.5 rounded-md text-[10px] font-medium" title="Jadwal pokok terkunci">🔒 Default</span>' : ''}
-            </div>
-            <h4 class="text-sm font-semibold text-slate-900 dark:text-white ${isDone ? 'line-through' : ''}">${escapeHTML(ev.title)}</h4>
-            ${ev.detail ? `<p class="text-xs text-slate-500 dark:text-slate-400">${escapeHTML(ev.detail)}</p>` : ''}
+    <div class="tl-item tl-tag-${tag} ${isNow ? 'is-now' : ''} ${isPast && !isNow ? 'is-past' : ''} ${isDone ? 'is-done' : ''}">
+      <div class="tl-time"><b>${ev.start}</b><span>${ev.end}</span></div>
+      <div class="tl-rail"><span class="tl-dot">${ev.icon || '📌'}</span></div>
+      <div class="tl-body" style="min-height:${minH}px" onclick="document.getElementById('${uid}').classList.toggle('open')">
+        <div class="flex items-start gap-2">
+          <div class="flex-1 min-w-0">
+            ${isNow ? '<div class="tl-now">● sekarang</div>' : ''}
+            <div class="tl-title">${escapeHTML(ev.title)}</div>
+            <div class="tl-meta">${TAG_LABEL[tag] || escapeHTML(tag)} · ${durText(ev)} · ${KIND_SHORT[ev.kind] || ''}</div>
           </div>
+          ${ev.isTask ? `<button onclick="event.stopPropagation(); toggleTaskDone('${ev.taskId}','${plan.date}')" class="tl-check ${isDone ? 'on' : ''}" title="Tandai selesai">${isDone ? '✓' : ''}</button>` : ''}
         </div>
-        <div class="flex items-center gap-1">${action}</div>
-      </div>`;
+        ${pills ? `<div class="tl-pills">${pills}</div>` : ''}
+        <div id="${uid}" class="tl-more">
+          ${ev.detail ? `<p>${escapeHTML(ev.detail)}</p>` : ''}
+          <div class="tl-pills"><span class="tl-pill">${ev.dndLabel || '🔔 Normal'}</span></div>
+          ${actions ? `<div class="flex flex-wrap gap-1.5 mt-2">${actions}</div>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderGap(minutes, fromMin) {
+  if (minutes < 15) return '';
+  return `<div class="tl-gap"><span>✨ ${minutes >= 60 ? Math.floor(minutes / 60) + 'j ' + (minutes % 60 ? (minutes % 60) + 'm ' : '') : minutes + 'm '}kosong · ${JoanEngine.toHHMM(fromMin)}</span></div>`;
+}
+
+function renderTimeline(plan, nowMin) {
+  let html = '';
+  let prevEnd = null;
+  for (const ev of plan.events) {
+    const s = JoanEngine.toMin(ev.start);
+    let e = JoanEngine.toMin(ev.end);
+    if (e <= s) e += 1440;
+    if (prevEnd !== null && s > prevEnd) html += renderGap(s - prevEnd, prevEnd);
+    const isNow = nowMin !== null && nowMin >= s && nowMin < e;
+    const isPast = nowMin !== null && e <= nowMin;
+    html += renderEventCard(ev, plan, isNow, isPast);
+    prevEnd = Math.max(prevEnd || 0, e);
+  }
+  return html;
 }
 
 function renderPlanNotes(plan) {
@@ -545,23 +585,55 @@ function renderPlanNotes(plan) {
 }
 
 // 1. TODAY VIEW
+// 1. TODAY VIEW — strip hari + timeline. `viewDate` = hari yang sedang dilihat (default hari ini).
+let viewDate = null;
+
+function selectViewDate(key) {
+  viewDate = key === JoanEngine.dateKey(new Date()) ? null : key;
+  renderTodayView();
+}
+
+function renderDayStrip(now, selKey) {
+  const el = document.getElementById('day-strip');
+  if (!el) return;
+  const todayK = JoanEngine.dateKey(now);
+  const short = { minggu: 'Min', senin: 'Sen', selasa: 'Sel', rabu: 'Rab', kamis: 'Kam', jumat: 'Jum', sabtu: 'Sab' };
+  let html = '';
+  for (let i = -1; i < 8; i++) {
+    const d = JoanEngine.addDays(now, i);
+    const k = JoanEngine.dateKey(d);
+    const wk = JoanEngine.weekdayKey(d);
+    const p = getPlan(d);
+    const dots = (p.events.some(e => e.critical) ? '<i class="hot"></i>' : '') +
+      ((datedEvents[k] || []).length ? '<i></i>' : '') + (wk === 'sabtu' ? '<i class="sab"></i>' : '');
+    html += `<button class="day-pill ${k === selKey ? 'sel' : ''} ${k === todayK ? 'today' : ''}" onclick="selectViewDate('${k}')">
+      <span>${k === todayK ? 'Hari ini' : short[wk]}</span><b>${d.getDate()}</b><em>${dots}</em></button>`;
+  }
+  el.innerHTML = html;
+  const sel = el.querySelector('.sel');
+  if (sel && sel.scrollIntoView) sel.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+
 function renderTodayView() {
   const now = new Date();
-  const plan = getPlan(now);
+  const date = viewDate ? JoanEngine.parseDateKey(viewDate) : now;
+  const isToday = !viewDate;
+  const plan = getPlan(date);
   const container = document.getElementById('today-timeline-list');
   if (!container) return;
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+  renderDayStrip(now, plan.date);
+  const head = document.getElementById('timeline-heading');
+  if (head) {
+    head.innerHTML = isToday
+      ? 'Rangkaian Hari Ini'
+      : `${date.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' })} <button onclick="selectViewDate('${JoanEngine.dateKey(now)}')" class="tl-back">↩ hari ini</button>`;
+  }
 
   const notes = document.getElementById('today-plan-notes');
   if (notes) notes.innerHTML = renderPlanNotes(plan);
 
-  container.innerHTML = plan.events.map((ev) => {
-    const s = JoanEngine.toMin(ev.start);
-    let e = JoanEngine.toMin(ev.end);
-    if (e <= s) e += 1440;
-    const isNow = currentMinutes >= s && currentMinutes < e;
-    return renderEventCard(ev, plan, isNow);
-  }).join('');
+  container.innerHTML = renderTimeline(plan, isToday ? now.getHours() * 60 + now.getMinutes() : null);
 
   renderHabits();
   renderQuizBanner();
@@ -575,6 +647,7 @@ function skipTemplateEventOn(dateKey, id) {
   switchView(currentView);
   showToast('⏭️ Dilewati khusus tanggal ini. Minggu depan tetap muncul.');
 }
+
 
 // 2. WEEKLY VIEW — menampilkan rencana untuk tanggal terdekat dari hari yang dipilih (termasuk agenda khusus tanggal itu)
 function nextDateForWeekday(day) {
@@ -628,7 +701,7 @@ function renderWeeklyView() {
 
   const container = document.getElementById('weekly-timeline-list');
   if (!container) return;
-  container.innerHTML = plan.events.map(ev => renderEventCard(ev, plan, false)).join('');
+  container.innerHTML = renderTimeline(plan, null);
 }
 
 function switchWeeklyDay(day) {
@@ -1035,25 +1108,23 @@ function renderHabits() {
   };
 
   const habitItems = [
-    { key: 'kasur', label: 'Rapikan Kasur Seketika Bangun', icon: '🛏️' },
-    { key: 'air', label: 'Minum Air Putih 500ml', icon: '💧' },
-    { key: 'keyboard', label: 'Latihan Keyboard Elektrik (Piano)', icon: '🎹' },
-    { key: 'jepang', label: 'Buku Latihan Bahasa Jepang Fisik', icon: '🇯🇵' },
-    { key: 'dnd', label: 'Pasang DND HP Saat Belajar/Sabat', icon: '🔕' }
+    { key: 'kasur', label: 'Rapikan kasur', icon: '🛏️' },
+    { key: 'air', label: 'Air 500ml', icon: '💧' },
+    { key: 'keyboard', label: 'Keyboard', icon: '🎹' },
+    { key: 'jepang', label: 'Jepang', icon: '🇯🇵' },
+    { key: 'dnd', label: 'DND HP', icon: '🔕' }
   ];
 
   const container = document.getElementById('habit-list');
   if (!container) return;
 
   container.innerHTML = habitItems.map(item => {
-    const checked = todayHabits[item.key] ? 'checked' : '';
+    const on = !!todayHabits[item.key];
     return `
-      <label class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition border border-slate-100 dark:border-slate-800">
-        <input type="checkbox" onchange="toggleHabit('${item.key}')" ${checked} class="habit-checkbox w-4 h-4 rounded text-emerald-500 focus:ring-0 border-slate-300 dark:border-slate-600">
-        <span class="text-base">${item.icon}</span>
-        <span class="text-xs font-medium text-slate-700 dark:text-slate-300 ${checked ? 'line-through text-slate-400 dark:text-slate-500' : ''}">${item.label}</span>
-      </label>
-    `;
+      <button type="button" onclick="toggleHabit('${item.key}')" class="habit-bubble ${on ? 'on' : ''}" aria-pressed="${on}">
+        <span class="hb-icon">${on ? '✓' : item.icon}</span>
+        <span class="hb-label">${item.label}</span>
+      </button>`;
   }).join('');
 
   const total = habitItems.length;
@@ -1062,7 +1133,7 @@ function renderHabits() {
   const progressBar = document.getElementById('habit-progress-bar');
   const progressText = document.getElementById('habit-progress-text');
   if (progressBar) progressBar.style.width = `${pct}%`;
-  if (progressText) progressText.textContent = `${completed}/${total} Selesai (${pct}%)`;
+  if (progressText) progressText.textContent = `${completed}/${total}`;
 }
 
 function toggleHabit(key) {

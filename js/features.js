@@ -76,8 +76,10 @@ function renderWakeCard() {
     status = `<div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300/60 text-xs text-emerald-800 dark:text-emerald-200">✅ Check-in bangun jam <strong>${new Date(checked).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</strong>. Mantap! ${streak > 1 ? `🔥 ${streak} hari beruntun.` : ''}</div>`;
   } else if (late) {
     status = `<button onclick="openWakeChallenge()" class="w-full py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-extrabold animate-pulse shadow-lg">⏰ AKU SUDAH BANGUN ✅</button>`;
-  } else {
+  } else if (wake && nowMin >= wakeMin - 90 && nowMin < wakeMin) {
     status = `<button onclick="openWakeChallenge()" class="w-full py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold">✅ Check-in bangun hari ini</button>`;
+  } else {
+    status = '';
   }
 
   const tmrLine = tmr.wake

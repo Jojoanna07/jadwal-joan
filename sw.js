@@ -2,7 +2,7 @@
 // - Network-first untuk file aplikasi (update langsung sampai ke HP), cache sebagai cadangan offline.
 // - Menerima Web Push dari server (/api/cron) → notifikasi tetap muncul walau aplikasi ditutup.
 // - Tombol "✅ Aku sudah bangun" di notifikasi bangun.
-const CACHE_NAME = 'joan-schedule-v4.1';
+const CACHE_NAME = 'joan-schedule-v4.2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
