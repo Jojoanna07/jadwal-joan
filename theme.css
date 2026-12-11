@@ -1,0 +1,165 @@
+/* theme.css — Tampilan girly & lembut untuk Jadwal Joan (v4.1)
+ * Tema: 🌸 sakura (default) • 💜 lavender • 🍑 peach — dipilih dari tombol di header.
+ * Menimpa warna utilitas Tailwind (biru/slate) lewat variabel CSS, jadi logika & markup tetap sama.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Nunito:wght@600;800;900&display=swap');
+
+:root, body[data-theme="sakura"] {
+  --a: #ec4899;        /* utama */
+  --a-strong: #db2777;
+  --a2: #a855f7;       /* pendamping */
+  --a-soft: #fce7f3;
+  --a-softer: #fdf2f8;
+  --a-line: #fbcfe8;
+  --ink: #4a1d3f;
+  --ink-2: #7c4a6e;
+  --ink-3: #b48aa6;
+  --bg1: #fff1f7; --bg2: #f5ecff; --bg3: #ffeef2;
+  --d-bg: #1d0f1c; --d-card: #2a1529; --d-card-2: #351b33; --d-line: #4d2747; --d-ink: #fbe7f3; --d-ink-2: #d9b3cb;
+}
+body[data-theme="lavender"] {
+  --a: #8b5cf6; --a-strong: #7c3aed; --a2: #ec4899;
+  --a-soft: #ede9fe; --a-softer: #f5f3ff; --a-line: #ddd6fe;
+  --ink: #3b1f5c; --ink-2: #6b4f8c; --ink-3: #a594c4;
+  --bg1: #f5f0ff; --bg2: #fdf0fa; --bg3: #eef0ff;
+  --d-bg: #140f22; --d-card: #1f1833; --d-card-2: #2a2044; --d-line: #3d2f5f; --d-ink: #efe9ff; --d-ink-2: #c4b5e6;
+}
+body[data-theme="peach"] {
+  --a: #f97373; --a-strong: #e65a5a; --a2: #fb923c;
+  --a-soft: #ffe4e1; --a-softer: #fff5f2; --a-line: #fecdc6;
+  --ink: #5a2a24; --ink-2: #8c5249; --ink-3: #c79a90;
+  --bg1: #fff4ee; --bg2: #fff0f3; --bg3: #fff8e8;
+  --d-bg: #1e1210; --d-card: #2b1a17; --d-card-2: #37211d; --d-line: #52302a; --d-ink: #ffece6; --d-ink-2: #e3b9ad;
+}
+
+/* ---------- dasar ---------- */
+body {
+  font-family: 'Quicksand', 'Nunito', system-ui, sans-serif !important;
+  background:
+    radial-gradient(circle at 10% 0%, var(--bg2) 0, transparent 40%),
+    radial-gradient(circle at 100% 30%, var(--bg3) 0, transparent 45%),
+    linear-gradient(180deg, var(--bg1), var(--bg2)) fixed !important;
+  color: var(--ink) !important;
+}
+h1, h2, h3, h4, .font-extrabold, .font-black { font-family: 'Nunito', 'Quicksand', sans-serif; }
+.font-mono { font-family: 'Nunito', ui-monospace, monospace !important; font-variant-numeric: tabular-nums; }
+
+/* kartu putih → lembut, bulat, bayangan pink */
+.bg-white { background-color: rgba(255, 255, 255, 0.86) !important; backdrop-filter: blur(6px); }
+.bg-white.rounded-3xl, .bg-white.rounded-2xl { box-shadow: 0 6px 24px -10px color-mix(in srgb, var(--a) 35%, transparent) !important; }
+.rounded-3xl { border-radius: 1.75rem !important; }
+.border-slate-200, .border-slate-100, .border-slate-300 { border-color: var(--a-line) !important; }
+.bg-slate-50 { background-color: var(--a-softer) !important; }
+.bg-slate-100 { background-color: var(--a-soft) !important; }
+.hover\:bg-slate-100:hover, .hover\:bg-slate-50:hover, .hover\:bg-slate-200:hover { background-color: var(--a-soft) !important; }
+.text-slate-900, .text-slate-950 { color: var(--ink) !important; }
+.text-slate-800, .text-slate-700 { color: var(--ink) !important; }
+.text-slate-600, .text-slate-500 { color: var(--ink-2) !important; }
+.text-slate-400 { color: var(--ink-3) !important; }
+
+/* aksen biru/indigo → warna tema */
+.bg-blue-600, .bg-blue-500, .hover\:bg-blue-500:hover, .hover\:bg-blue-600:hover {
+  background-image: linear-gradient(135deg, var(--a), var(--a2)) !important; background-color: var(--a) !important; color: #fff !important;
+}
+.bg-blue-500\/10, .bg-blue-50 { background-color: var(--a-soft) !important; }
+.text-blue-600, .text-blue-500, .text-blue-700, .text-blue-400 { color: var(--a-strong) !important; }
+.border-blue-500, .border-blue-200, .border-blue-500\/20, .border-blue-300\/60 { border-color: var(--a-line) !important; }
+.ring-blue-500, .focus\:ring-blue-500:focus { --tw-ring-color: var(--a) !important; }
+.ring-blue-500\/20 { --tw-ring-color: color-mix(in srgb, var(--a) 25%, transparent) !important; }
+.nav-tab-active { background: linear-gradient(135deg, var(--a), var(--a2)) !important; }
+
+/* hero aktivitas */
+#live-activity-card {
+  background: linear-gradient(135deg, var(--a) 0%, var(--a2) 100%) !important;
+  position: relative; overflow: hidden;
+  box-shadow: 0 18px 40px -18px var(--a) !important;
+}
+#live-activity-card::after {
+  content: '✿ ✦ ♡ ✧'; position: absolute; right: -6px; top: -14px; font-size: 64px; letter-spacing: 8px;
+  color: rgba(255, 255, 255, 0.12); pointer-events: none; animation: floaty 6s ease-in-out infinite;
+}
+#live-activity-card .text-blue-100 { color: rgba(255, 255, 255, 0.9) !important; }
+#live-clock { color: var(--a-strong) !important; }
+
+/* input */
+input, select, textarea { border-radius: 0.9rem !important; }
+input:focus, select:focus { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 30%, transparent) !important; }
+input[type="checkbox"] { accent-color: var(--a); }
+
+/* tombol: efek pencet */
+button, label.cursor-pointer, a.rounded-lg { transition: transform .12s ease, box-shadow .2s ease, filter .2s ease !important; }
+button:active, label.cursor-pointer:active { transform: scale(0.95); }
+button:hover { filter: brightness(1.03); }
+
+/* nav bawah HP */
+nav.fixed { background: rgba(255, 255, 255, 0.92) !important; border-top: 1px solid var(--a-line) !important; border-radius: 1.5rem 1.5rem 0 0; }
+.mobile-nav-btn.text-blue-600 { color: var(--a-strong) !important; }
+.mobile-nav-btn.text-blue-600 span:first-child { transform: translateY(-2px) scale(1.15); display: inline-block; transition: transform .2s; }
+
+/* kartu kegiatan */
+#today-timeline-list > div, #weekly-timeline-list > div { transition: transform .2s ease, box-shadow .2s ease; }
+#today-timeline-list > div:hover, #weekly-timeline-list > div:hover { transform: translateY(-2px); }
+.timeline-card-active {
+  box-shadow: 0 0 0 2px var(--a), 0 10px 26px -8px color-mix(in srgb, var(--a) 55%, transparent) !important;
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, .95), var(--a-softer)) !important;
+}
+
+/* badge lembut */
+.badge-kind-fixed { background: #f1e8f0 !important; color: var(--ink-2) !important; border-color: var(--a-line) !important; }
+.badge-kind-flex { background: #e0f2fe !important; }
+.rounded-md { border-radius: 999px !important; }
+
+/* ---------- elemen baru (delight.js) ---------- */
+.joan-hello {
+  border-radius: 1.75rem; padding: 1rem 1.25rem; background: rgba(255, 255, 255, .8);
+  border: 1px solid var(--a-line); box-shadow: 0 6px 24px -12px var(--a);
+}
+.joan-hello .mascot { font-size: 2.4rem; display: inline-block; animation: wiggle 3s ease-in-out infinite; cursor: pointer; }
+.joan-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .7rem; border-radius: 999px; background: var(--a-soft); color: var(--a-strong); font-size: 11px; font-weight: 700; }
+.joan-progress { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .3); overflow: hidden; }
+.joan-progress > div { height: 100%; border-radius: 999px; background: #fff; transition: width .8s ease; box-shadow: 0 0 10px rgba(255, 255, 255, .8); }
+.joan-dayline { height: 10px; border-radius: 999px; background: var(--a-soft); overflow: hidden; }
+.joan-dayline > div { height: 100%; background: linear-gradient(90deg, var(--a), var(--a2)); border-radius: 999px; transition: width .8s ease; }
+.theme-dot { width: 22px; height: 22px; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--a-line); cursor: pointer; }
+.theme-dot.active { box-shadow: 0 0 0 2px var(--a); transform: scale(1.1); }
+
+.joan-burst { position: fixed; pointer-events: none; z-index: 9999; font-size: 20px; animation: burst 900ms ease-out forwards; }
+@keyframes burst {
+  0% { transform: translate(0, 0) scale(.6) rotate(0); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.2) rotate(var(--rot)); opacity: 0; }
+}
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 10% { transform: rotate(-12deg); } 20% { transform: rotate(10deg); } 30% { transform: rotate(0); } }
+@keyframes popin { 0% { transform: scale(.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+main:not(.hidden) { animation: popin .25s ease-out; }
+.modal-backdrop > div { animation: popin .2s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- mode gelap: plum ---------- */
+@media (prefers-color-scheme: dark) {
+  body { background: radial-gradient(circle at 0 0, var(--d-card-2) 0, transparent 45%), var(--d-bg) !important; color: var(--d-ink) !important; }
+  .dark\:bg-slate-900, .bg-white { background-color: color-mix(in srgb, var(--d-card) 92%, transparent) !important; }
+  .dark\:bg-slate-950 { background-color: var(--d-bg) !important; }
+  .dark\:bg-slate-800, .dark\:bg-slate-800\/60, .dark\:bg-slate-800\/80, .bg-slate-50, .bg-slate-100 { background-color: var(--d-card-2) !important; }
+  .dark\:border-slate-800, .dark\:border-slate-700, .border-slate-200, .border-slate-100 { border-color: var(--d-line) !important; }
+  .dark\:text-white, .dark\:text-slate-100, .dark\:text-slate-200, .text-slate-900, .text-slate-800, .text-slate-700 { color: var(--d-ink) !important; }
+  .dark\:text-slate-300, .dark\:text-slate-400, .text-slate-600, .text-slate-500 { color: var(--d-ink-2) !important; }
+  .dark\:text-slate-500, .text-slate-400 { color: color-mix(in srgb, var(--d-ink-2) 70%, transparent) !important; }
+  .dark\:text-blue-400, .text-blue-600 { color: color-mix(in srgb, var(--a) 70%, white) !important; }
+  #live-clock { color: color-mix(in srgb, var(--a) 70%, white) !important; }
+  nav.fixed { background: color-mix(in srgb, var(--d-card) 95%, transparent) !important; border-top-color: var(--d-line) !important; }
+  .joan-hello { background: var(--d-card); border-color: var(--d-line); }
+  .joan-chip, .joan-dayline { background: var(--d-card-2); color: color-mix(in srgb, var(--a) 70%, white); }
+  .timeline-card-active { background-image: linear-gradient(135deg, var(--d-card), var(--d-card-2)) !important; }
+  .badge-kind-fixed { background: var(--d-card-2) !important; color: var(--d-ink-2) !important; }
+}
+
+/* pil & tombol di dalam kartu hero: putih lembut supaya terbaca di atas gradasi */
+#live-activity-card #current-dnd-status,
+#live-activity-card button.bg-white {
+  background: rgba(255, 255, 255, 0.92) !important; color: var(--a-strong) !important; border: none !important;
+}
+#live-activity-card #current-dnd-status strong { color: var(--ink) !important; }
