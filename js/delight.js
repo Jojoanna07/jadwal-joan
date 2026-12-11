@@ -183,7 +183,7 @@
     }
 
     celebrate('toggleHabit', key => {
-      const h = habitsData[new Date().toISOString().split('T')[0]];
+      const h = habitsData[JoanEngine.dateKey(new Date())];
       return h && h[key];
     });
     celebrate('toggleTaskDone', (id, d) => Boolean(taskDone[`${id}@${d}`]));

@@ -11,6 +11,7 @@ Dirancang khusus untuk memadukan:
 * ⏰ **Mode Bangun:** notif berulang tiap 3 menit sampai check-in "Aku sudah bangun" (+ tantangan kecil), peringatan malam sebelum kelas kritis (Praktikum PBO dll).
 * 💰 **Tugas Bendahara:** pengingat rutin mingguan/bulanan (tagih kas, rekap, laporan).
 * 🔋 **Waktu Pribadi & "Ada yang ngajak?":** blok waktu belajar Jepang/recharge sebagai komitmen, plus saran pesan menolak yang jujur.
+* 📒 **Gaya buku planner (v4.3):** kertas grid, judul tulisan tangan, centang selesai di tiap kegiatan, sticky note kata Jepang hari ini + catatan harian, bintang streak rutinitas, kalender bulanan mini di tab Mingguan (`js/planner.js`).
 
 ## 🧪 Tes
 `npm test` — menguji mesin jadwal (`js/engine.js`) dengan jadwal asli Joan.

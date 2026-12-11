@@ -495,7 +495,8 @@ function renderEventCard(ev, plan, isNow, isPast) {
   const isTemplate = key === plan.weekday;
   const isLocked = isTemplate && ev.isDefault && !masterUnlock;
   const doneKey = ev.isTask ? `${ev.taskId}@${plan.date}` : null;
-  const isDone = doneKey && taskDone[doneKey];
+  const isDone = doneKey ? taskDone[doneKey] : (typeof isEventDone === 'function' && isEventDone(plan.date, ev.id));
+  const canCheck = plan.date <= JoanEngine.dateKey(new Date());
   const s = JoanEngine.toMin(ev.start);
   let e = JoanEngine.toMin(ev.end);
   if (e <= s) e += 1440;
@@ -531,7 +532,9 @@ function renderEventCard(ev, plan, isNow, isPast) {
             <div class="tl-title">${escapeHTML(ev.title)}</div>
             <div class="tl-meta">${TAG_LABEL[tag] || escapeHTML(tag)} · ${durText(ev)} · ${KIND_SHORT[ev.kind] || ''}</div>
           </div>
-          ${ev.isTask ? `<button onclick="event.stopPropagation(); toggleTaskDone('${ev.taskId}','${plan.date}')" class="tl-check ${isDone ? 'on' : ''}" title="Tandai selesai">${isDone ? '✓' : ''}</button>` : ''}
+          ${ev.isTask
+            ? `<button onclick="event.stopPropagation(); toggleTaskDone('${ev.taskId}','${plan.date}')" class="tl-check ${isDone ? 'on' : ''}" title="Tandai selesai" aria-pressed="${!!isDone}">${isDone ? '✓' : ''}</button>`
+            : (canCheck ? `<button onclick="event.stopPropagation(); toggleEventDone('${plan.date}','${ev.id}')" class="tl-check ${isDone ? 'on' : ''}" title="Tandai selesai" aria-pressed="${!!isDone}">${isDone ? '✓' : ''}</button>` : '')}
         </div>
         ${pills ? `<div class="tl-pills">${pills}</div>` : ''}
         <div id="${uid}" class="tl-more">
@@ -1102,7 +1105,7 @@ function executeAutoReschedule(e) {
 
 // --- HABIT CHECKLIST ---
 function renderHabits() {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = JoanEngine.dateKey(new Date());
   const todayHabits = habitsData[todayStr] || {
     kasur: false, air: false, keyboard: false, jepang: false, dnd: false
   };
@@ -1137,7 +1140,7 @@ function renderHabits() {
 }
 
 function toggleHabit(key) {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = JoanEngine.dateKey(new Date());
   if (!habitsData[todayStr]) {
     habitsData[todayStr] = { kasur: false, air: false, keyboard: false, jepang: false, dnd: false };
   }
@@ -1166,7 +1169,7 @@ function exportData() {
   const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(scheduleData, null, 2));
   const dlAnchor = document.createElement('a');
   dlAnchor.setAttribute("href", dataStr);
-  dlAnchor.setAttribute("download", `jadwal_joan_${new Date().toISOString().split('T')[0]}.json`);
+  dlAnchor.setAttribute("download", `jadwal_joan_${JoanEngine.dateKey(new Date())}.json`);
   dlAnchor.click();
 }
 

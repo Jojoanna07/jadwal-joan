@@ -648,7 +648,7 @@ window.renderSettingsView = function () {
 
 // --- Cadangan lengkap (semua data, bukan cuma jadwal) ---
 window.exportData = function () {
-  const keys = ['joan_schedule_data_v3', 'joan_habits_data', 'joan_quizzes_data', 'joan_dated_events', 'joan_hidden_on_date', 'joan_tasks', 'joan_task_done', 'joan_wake_checkins', 'joan_settings'];
+  const keys = ['joan_schedule_data_v3', 'joan_habits_data', 'joan_quizzes_data', 'joan_dated_events', 'joan_hidden_on_date', 'joan_tasks', 'joan_task_done', 'joan_wake_checkins', 'joan_settings', 'joan_event_done', 'joan_notes'];
   const backup = { app: 'jadwal-joan', version: CURRENT_APP_VERSION, exportedAt: new Date().toISOString(), data: {} };
   for (const k of keys) backup.data[k] = readJSON(k, null);
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });

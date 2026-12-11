@@ -2,7 +2,7 @@
  * Tema: 🌸 sakura (default) • 💜 lavender • 🍑 peach — dipilih dari tombol di header.
  * Menimpa warna utilitas Tailwind (biru/slate) lewat variabel CSS, jadi logika & markup tetap sama.
  */
-@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Nunito:wght@600;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Nunito:wght@600;800;900&family=Gaegu:wght@400;700&display=swap');
 
 :root, body[data-theme="sakura"] {
   --a: #ec4899;        /* utama */
@@ -292,4 +292,128 @@ nav.fixed { left: 12px !important; right: 12px !important; bottom: 10px !importa
   .sheet { background: var(--d-card); }
   .sheet-item { background: var(--d-card-2); border-color: var(--d-line); }
   .fab { box-shadow: 0 10px 20px -6px var(--a), 0 0 0 5px var(--d-card); }
+}
+
+/* =====================================================================
+   v4.3 — "Planner Joan": kertas grid, huruf tulisan tangan, sticky note,
+   kartu pastel + bulatan centang, kalender mini
+   ===================================================================== */
+:root, body[data-theme="sakura"] { --paper: #fff8f5; --sticky: #fff3b0; --sticky-2: #ffe1ec; --tape: rgba(244, 143, 177, .55); }
+body[data-theme="lavender"] { --paper: #faf7ff; --sticky: #fff3b8; --sticky-2: #ece4ff; --tape: rgba(167, 139, 250, .5); }
+body[data-theme="peach"] { --paper: #fff9f1; --sticky: #fff1b0; --sticky-2: #ffe4d6; --tape: rgba(251, 146, 60, .45); }
+
+body {
+  background-color: var(--paper) !important;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--a) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--a) 7%, transparent) 1px, transparent 1px) !important;
+  background-size: 22px 22px !important;
+  background-attachment: fixed !important;
+}
+
+/* huruf tulisan tangan untuk judul & sapaan */
+.app-greet, .tl-heading, .widget-title, .hand-title, .sheet-title, .sticky-title, #wake-card h3, #bendahara-card h3 {
+  font-family: 'Gaegu', 'Nunito', cursive !important; font-weight: 700 !important; letter-spacing: -.01em; text-transform: none !important;
+}
+.app-greet { font-size: 1.55rem !important; line-height: 1.1; }
+.tl-heading, .hand-title { font-size: 1.4rem !important; }
+.widget-title, #wake-card h3, #bendahara-card h3 { font-size: 1.25rem !important; }
+.sheet-title { font-size: 1.45rem !important; }
+/* garis coretan di bawah judul timeline */
+.tl-heading { position: relative; padding-bottom: 4px; }
+.tl-heading::after {
+  content: ''; position: absolute; left: 0; bottom: -2px; width: 110px; height: 8px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 8'%3E%3Cpath d='M2 5 Q 12 1 22 5 T 42 5 T 62 5 T 82 5 T 108 4' fill='none' stroke='%23f472b6' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat;
+  opacity: .8;
+}
+
+/* hero: bawah bergelombang + selotip washi */
+#live-activity-card {
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 11px) no-repeat, radial-gradient(11px at 50% 0, #000 97%, #0000) bottom / 22px 11px repeat-x;
+          mask: linear-gradient(#000 0 0) top / 100% calc(100% - 11px) no-repeat, radial-gradient(11px at 50% 0, #000 97%, #0000) bottom / 22px 11px repeat-x;
+  border-radius: 1.75rem 1.75rem 0 0 !important;
+  padding-bottom: 1.9rem !important;
+}
+
+/* kartu & widget: sedikit lebih "kertas" */
+.widget, .info-fold { border: 1.5px solid var(--a-line); box-shadow: 0 3px 0 0 var(--a-line), 0 10px 24px -18px var(--a) !important; }
+
+/* kegiatan: kartu pastel penuh, garis warna di kiri, bulatan centang */
+.tl-tag-kuliah { --tl-ac: #f472b6; } .tl-tag-kos { --tl-ac: #93b4f5; } .tl-tag-study { --tl-ac: #f5c35a; }
+.tl-tag-hobi { --tl-ac: #b794f6; } .tl-tag-jepang { --tl-ac: #f78fc8; } .tl-tag-leisure { --tl-ac: #5fd4bf; }
+.tl-tag-buffer { --tl-ac: #8fd9a0; } .tl-tag-sleep { --tl-ac: #a5a1f5; } .tl-tag-sabat { --tl-ac: #f5b35a; }
+.tl-tag-rapat { --tl-ac: #f28b8b; } .tl-tag-metime { --tl-ac: #4fd1b5; } .tl-tag-bendahara { --tl-ac: #eac54f; } .tl-tag-sosial { --tl-ac: #7cc4f2; }
+.tl-body { border-left: 5px solid var(--tl-ac, var(--a)); border-radius: .6rem 1.2rem 1.2rem .6rem; box-shadow: 0 2px 0 0 color-mix(in srgb, var(--tl-ac, var(--a)) 35%, transparent), 0 8px 16px -12px var(--a); }
+.tl-check { border: 2.5px solid var(--tl-ac, var(--a)); border-style: solid; background: rgba(255,255,255,.85); color: #fff; font-size: 14px; transition: transform .15s ease, background .2s ease; }
+.tl-check:active { transform: scale(.85); }
+.tl-check.on { background: var(--tl-ac, var(--a)); border-color: var(--tl-ac, var(--a)); }
+.tl-item.is-done { opacity: 1; }
+.tl-item.is-done .tl-body { opacity: .72; }
+.tl-item.is-done .tl-check { opacity: 1; }
+.tl-item.is-done .tl-title { text-decoration: line-through 2px var(--tl-ac, var(--a)); }
+.tl-item.is-done .tl-dot { filter: grayscale(.6); }
+.tl-item.is-past:not(.is-done) { opacity: .62; }
+
+/* sticky notes */
+.sticky-row { display: grid; grid-template-columns: 1fr 1.25fr; gap: .8rem; padding: .4rem .15rem 0; }
+.sticky { position: relative; padding: 1.05rem .85rem .75rem; border-radius: 4px 4px 14px 4px; box-shadow: 0 8px 14px -10px rgba(90, 40, 60, .45); color: #5b4636; }
+.sticky::before { content: ''; position: absolute; top: -9px; left: 50%; width: 64px; height: 18px; transform: translateX(-50%) rotate(-3deg); background: repeating-linear-gradient(45deg, var(--tape) 0 6px, rgba(255,255,255,.35) 6px 10px); border-radius: 2px; }
+.sticky-jp { background: var(--sticky); transform: rotate(-1.6deg); cursor: pointer; text-align: center; }
+.sticky-note { background: var(--sticky-2); transform: rotate(1.1deg); }
+.sticky-title { font-size: 1.1rem; color: #7a5a44; line-height: 1; margin-bottom: .35rem; display: flex; gap: .35rem; align-items: baseline; justify-content: center; }
+.sticky-note .sticky-title { justify-content: flex-start; }
+.jp-word { font-size: 2rem; font-weight: 700; line-height: 1.15; color: #4a3428; }
+.jp-read { font-size: 11px; font-weight: 700; color: #8a6d58; }
+.jp-mean { margin-top: .35rem; font-size: 12px; font-weight: 800; min-height: 1.2em; }
+.jp-ans { display: none; color: var(--a-strong); }
+.jp-hint { font-family: 'Gaegu', cursive; font-size: 14px; color: #a08670; }
+.sticky-jp.show .jp-ans { display: inline; animation: popin .2s ease-out; }
+.sticky-jp.show .jp-hint { display: none; }
+.note-area { width: 100%; resize: none; border: 0; outline: 0; background: transparent; font-family: 'Gaegu', 'Quicksand', cursive; font-size: 1.05rem; line-height: 22px; color: #4a3428; background-image: repeating-linear-gradient(transparent 0 21px, rgba(122, 90, 68, .22) 21px 22px); }
+.note-area::placeholder { color: #b39a86; }
+.note-status { font-family: 'Quicksand', sans-serif; font-size: 10px; font-weight: 700; color: var(--a-strong); }
+
+/* bintang streak */
+.habit-bubble { position: relative; }
+.hb-streak:empty { display: none; }
+.hb-streak { position: absolute; top: -5px; left: calc(50% + 12px); font-size: 9.5px; font-weight: 900; color: #b45309; background: #fff7d6; border: 1.5px solid #fde68a; border-radius: 99px; padding: 0 4px; line-height: 14px; }
+
+/* kalender bulanan mini */
+.mc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .4rem; }
+.mc-head .hand-title { text-transform: capitalize; color: var(--ink); }
+.mc-nav { width: 34px; height: 34px; border-radius: 999px; background: var(--a-soft); color: var(--a-strong); font-weight: 900; font-size: 1.2rem; }
+.mc-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.mc-dow { text-align: center; font-size: 10px; font-weight: 800; color: var(--ink-3); padding-bottom: 2px; }
+.mc-dow.mc-sab { color: #d97706; }
+.mc-cell { position: relative; aspect-ratio: 1 / 1.05; border-radius: .8rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: transparent; }
+.mc-cell b { font-family: 'Nunito', sans-serif; font-size: 13px; font-weight: 800; color: var(--ink); }
+.mc-cell.mc-sab { background: #fff4dd; }
+.mc-cell.mc-sab b { color: #b45309; }
+.mc-cell.mc-past b { color: var(--ink-3); }
+.mc-cell:hover { background: var(--a-soft); }
+.mc-cell.mc-today { background: linear-gradient(150deg, var(--a), var(--a2)); box-shadow: 0 6px 14px -6px var(--a); }
+.mc-cell.mc-today b { color: #fff; }
+.mc-cell em { display: flex; gap: 2px; height: 5px; }
+.mc-cell em i, .mc-legend i { display: inline-block; width: 5px; height: 5px; border-radius: 99px; }
+.mc-hot { background: #e11d48; } .mc-task { background: #eab308; } .mc-dated { background: #8b5cf6; }
+.mc-today .mc-hot, .mc-today .mc-task, .mc-today .mc-dated { background: #fff; }
+.mc-star { position: absolute; top: -3px; right: -1px; font-size: 10px; }
+.mc-legend { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin-top: .6rem; font-size: 10px; font-weight: 700; color: var(--ink-3); }
+.mc-legend span { display: inline-flex; align-items: center; gap: .25rem; }
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background-color: var(--d-bg) !important;
+    background-image:
+      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px) !important;
+  }
+  .widget, .info-fold { border-color: var(--d-line); box-shadow: 0 3px 0 0 var(--d-line) !important; }
+  .tl-check { background: var(--d-card-2); }
+  .sticky { filter: brightness(.88) saturate(.9); }
+  .mc-head .hand-title, .mc-cell b { color: var(--d-ink); }
+  .mc-cell.mc-sab { background: rgba(245, 158, 11, .14); }
+  .mc-cell.mc-sab b { color: #fbbf24; }
+  .mc-cell.mc-past b, .mc-dow { color: var(--d-ink-2); opacity: .7; }
+  .mc-nav { background: var(--d-card-2); }
 }
